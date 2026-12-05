@@ -1,7 +1,8 @@
 # Historial de versiones
 
-## 1.0.0 (prototipo) - 2026-12-05
-- Primera versión de Censortron by DarthPoti.
+## 0.1.0-beta.1 - 2026-12-05
+Primera beta de Censortron by DarthPoti, para pruebas.
+
 - Filtro de audio con retardo, reconocimiento de voz local (Vosk, español) y comparación fonética.
 - Pitido, audio .wav propio o silencio, configurable por fuente.
 - Lista de 307 palabras (España y Latinoamérica) y lista blanca, con recarga automática.

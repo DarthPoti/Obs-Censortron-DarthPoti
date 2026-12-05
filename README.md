@@ -2,7 +2,7 @@
 
 **Plugin de OBS Studio que censura palabras en directo.** Escucha tu micrófono (y las fuentes de audio que elijas: Discord, juego, navegador…), reconoce lo que se dice **sin internet** y tapa las palabras de tu lista con un pitido, con un audio de tu PC o con silencio, **antes** de que lleguen al directo o a la grabación.
 
-Autor: **DarthPoti** · Versión: **1.0.0 (prototipo)** · Licencia: GPL-3.0-or-later · **Windows 10/11, macOS 11+ (Apple Silicon e Intel) y Linux x86_64** · OBS Studio 30 o superior
+Autor: **DarthPoti** · Versión: **0.1.0-beta.1** · Licencia: GPL-3.0-or-later · **Windows 10/11, macOS 11+ (Apple Silicon e Intel) y Linux x86_64** · OBS Studio 30 o superior
 
 ## Cómo funciona
 

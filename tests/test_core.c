@@ -97,6 +97,11 @@ int main(void)
 	CHECK(censortron_version_compare("v1.1.0", "1.0.0") > 0, "version nueva detectada");
 	CHECK(censortron_version_compare("v1.0.0", "1.0.0") == 0, "misma version");
 	CHECK(censortron_version_compare("1.0.10", "1.0.9") > 0, "1.0.10 > 1.0.9");
+	CHECK(censortron_version_compare("1.0.0", "1.0.0-beta.2") > 0, "final mayor que beta");
+	CHECK(censortron_version_compare("v0.1.0-beta.2", "0.1.0-beta.1") > 0, "beta 2 mayor que beta 1");
+	CHECK(censortron_version_compare("0.1.0-beta.10", "0.1.0-beta.9") > 0, "beta 10 mayor que beta 9");
+	CHECK(censortron_version_compare("0.2.0-beta.1", "0.1.0") > 0, "beta de version mayor");
+	CHECK(censortron_is_prerelease("0.1.0-beta.1") && !censortron_is_prerelease("1.0.0"), "detecta beta");
 	core_free(&c);
 	censura_list_free(&l); censura_list_free(&w);
 	printf(fails ? "\n%d FALLOS\n" : "\nTODO OK\n", fails);

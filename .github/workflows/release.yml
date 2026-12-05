@@ -80,7 +80,7 @@ jobs:
           path: build/linux/*.tar.gz
 
   macos:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - name: Version
@@ -119,4 +119,5 @@ jobs:
         with:
           name: Censortron ${{ github.ref_name }}
           body_path: CHANGELOG.md
+          prerelease: ${{ contains(github.ref_name, '-') }}
           files: dist/*

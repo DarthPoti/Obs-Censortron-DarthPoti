@@ -15,13 +15,15 @@
 #include <stdio.h>
 #include <ctype.h>
 
+/* Compara versiones tipo "1.2.3" o "1.2.3-beta.4" (acepta "v" delante).
+ * Una version final es mayor que sus betas: 1.0.0 > 1.0.0-beta.2. */
 int censortron_version_compare(const char *a, const char *b)
 {
 	while (*a && !isdigit((unsigned char)*a))
 		a++;
 	while (*b && !isdigit((unsigned char)*b))
 		b++;
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 3; i++) {
 		long x = strtol(a, (char **)&a, 10);
 		long y = strtol(b, (char **)&b, 10);
 		if (x != y)
@@ -30,11 +32,71 @@ int censortron_version_compare(const char *a, const char *b)
 			a++;
 		if (*b == '.')
 			b++;
-		if (!*a && !*b)
-			break;
 	}
-	return 0;
+	/* sufijo de prelanzamiento */
+	bool pa = *a == '-', pb = *b == '-';
+	if (!pa && !pb)
+		return 0;
+	if (!pa)
+		return 1;
+	if (!pb)
+		return -1;
+	/* misma etiqueta (beta, rc...): comparar el numero final */
+	const char *na = a, *nb = b;
+	while (*na && !isdigit((unsigned char)*na))
+		na++;
+	while (*nb && !isdigit((unsigned char)*nb))
+		nb++;
+	int c = strncmp(a, b, (size_t)(na - a) < (size_t)(nb - b) ? (size_t)(na - a) : (size_t)(nb - b));
+	if (c)
+		return c < 0 ? -1 : 1;
+	long x = strtol(na, NULL, 10), y = strtol(nb, NULL, 10);
+	return x == y ? 0 : (x < y ? -1 : 1);
 }
+
+bool censortron_is_prerelease(const char *v)
+{
+	return strchr(v, '-') != NULL;
+}
+
+#if defined(_WIN32) || defined(CENSORTRON_UPDATER_POSIX)
+#include <obs-module.h>
+#include <util/dstr.h>
+/* Elige, de la lista de versiones publicadas, la mas alta que le toca a
+ * esta instalacion: las betas reciben betas y finales; las finales, solo
+ * finales. Devuelve el objeto (hay que liberarlo) o NULL. */
+static obs_data_t *pick_release(const char *json_array)
+{
+	struct dstr w = {0};
+	obs_data_t *root, *best = NULL;
+	obs_data_array_t *arr;
+	bool beta = censortron_is_prerelease(CENSORTRON_VERSION);
+
+	dstr_printf(&w, "{\"r\":%s}", json_array);
+	root = obs_data_create_from_json(w.array);
+	dstr_free(&w);
+	if (!root)
+		return NULL;
+	arr = obs_data_get_array(root, "r");
+	for (size_t i = 0; arr && i < obs_data_array_count(arr); i++) {
+		obs_data_t *r = obs_data_array_item(arr, i);
+		const char *tag = obs_data_get_string(r, "tag_name");
+		bool skip = obs_data_get_bool(r, "draft") || !tag[0] ||
+			    (!beta && obs_data_get_bool(r, "prerelease"));
+		if (!skip && (!best || censortron_version_compare(
+					       tag, obs_data_get_string(best, "tag_name")) > 0)) {
+			obs_data_release(best);
+			best = r;
+		} else {
+			obs_data_release(r);
+		}
+	}
+	obs_data_array_release(arr);
+	obs_data_release(root);
+	return best;
+}
+#define RELEASES_API "https://api.github.com/repos/" CENSORTRON_REPO "/releases?per_page=30"
+#endif
 
 #ifdef _WIN32
 #include <obs-module.h>
@@ -218,14 +280,13 @@ struct release {
 
 static bool fetch_latest(struct release *rel)
 {
-	char *json = http_get("https://api.github.com/repos/" CENSORTRON_REPO
-			      "/releases/latest", NULL);
+	char *json = http_get(RELEASES_API, NULL);
 	obs_data_t *d;
 	obs_data_array_t *assets;
 	bool ok = false;
 	if (!json)
 		return false;
-	d = obs_data_create_from_json(json);
+	d = pick_release(json);
 	bfree(json);
 	if (!d)
 		return false;
@@ -453,7 +514,7 @@ void censortron_updater_shutdown(void)
 #include <unistd.h>
 
 #define T_(s) obs_module_text(s)
-#define RELEASES_URL "https://github.com/" CENSORTRON_REPO "/releases/latest"
+#define RELEASES_URL "https://github.com/" CENSORTRON_REPO "/releases"
 
 static pthread_t upd_thread;
 static volatile bool upd_running = false;
@@ -671,9 +732,8 @@ static void *check_thread(void *param)
 {
 	bool manual = param != NULL;
 	obs_data_t *cfg = load_cfg();
-	char *json = http_get("https://api.github.com/repos/" CENSORTRON_REPO
-			      "/releases/latest");
-	obs_data_t *d = json ? obs_data_create_from_json(json) : NULL;
+	char *json = http_get(RELEASES_API);
+	obs_data_t *d = json ? pick_release(json) : NULL;
 	char version[32] = {0};
 
 	os_set_thread_name("censortron-actualizador");
@@ -681,6 +741,9 @@ static void *check_thread(void *param)
 	if (d)
 		snprintf(version, sizeof(version), "%s",
 			 obs_data_get_string(d, "tag_name"));
+	char page[512] = RELEASES_URL;
+	if (d && obs_data_get_string(d, "html_url")[0])
+		snprintf(page, sizeof(page), "%s", obs_data_get_string(d, "html_url"));
 	obs_data_release(d);
 
 	if (!version[0]) {
@@ -698,7 +761,7 @@ static void *check_thread(void *param)
 		int r = dialog(m.array, true);
 		dstr_free(&m);
 		if (r == RES_YES) {
-			open_url(RELEASES_URL);
+			open_url(page);
 		} else if (r == RES_SKIP) {
 			obs_data_set_string(cfg, "omitir_version", version);
 			save_cfg(cfg);

@@ -1,6 +1,6 @@
 # Guía de instalación de Censortron by DarthPoti
 
-Autor: DarthPoti · Versión 1.0.0
+Autor: DarthPoti · Versión 0.1.0-beta.1
 
 ## 1. Instalar
 
@@ -86,3 +86,7 @@ Ajustes → Atajos: busca «Censortron: activar censura» y «Censortron: pausar
 ## Desinstalar
 
 Configuración de Windows → Aplicaciones → «Censortron by DarthPoti» → Desinstalar.
+
+## Versiones beta
+
+Las versiones con «beta» en el nombre son de prueba. Si tienes una beta instalada, Censortron te avisará tanto de nuevas betas como de la versión final. Con una versión final instalada solo recibirás versiones finales.
