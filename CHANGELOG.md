@@ -1,5 +1,8 @@
 # Historial de versiones
 
+## Sin publicar
+- Logo de Censortron ("Mute Ops") by DarthPoti: en el README, en el instalador de Windows (icono e imágenes del asistente) y en las propiedades de los filtros en OBS.
+
 ## 0.1.0-beta.1 - 2026-12-05
 Primera beta de Censortron by DarthPoti, para pruebas.
 
