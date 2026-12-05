@@ -1,0 +1,816 @@
+/*
+ * Censortron by DarthPoti - plugin de censura de palabras para OBS
+ * Copyright (C) 2026 DarthPoti
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ *
+ * Filtro de audio: retrasa la fuente, reconoce la voz con Vosk en un hilo
+ * aparte y tapa las palabras de la lista antes de que salgan al directo.
+ */
+#include <obs-module.h>
+#include <media-io/audio-resampler.h>
+#include <util/platform.h>
+#include <util/threading.h>
+#include <util/bmem.h>
+#include <util/dstr.h>
+#include <math.h>
+#include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <sys/stat.h>
+#endif
+
+#include "core.h"
+#include "matcher.h"
+#include "wav.h"
+#include "vosk_api.h"
+
+#define T_(s) obs_module_text(s)
+#define REC_RATE 16000
+#define REC_QUEUE_LEN (REC_RATE * 6) /* 6 s de cola como maximo */
+#define REC_CHUNK (REC_RATE / 10)    /* trozos de 100 ms */
+
+#define S_DELAY "retardo_ms"
+#define S_SENS "sensibilidad"
+#define S_PRE "margen_antes_ms"
+#define S_POST "margen_despues_ms"
+#define S_TAPADO "tapado"
+#define S_TONE "tono_hz"
+#define S_VOLUME "volumen_db"
+#define S_SOUND "archivo_audio"
+#define S_LIST "lista_palabras"
+#define S_WHITE "lista_blanca"
+#define S_MODEL "modelo"
+
+struct censortron {
+	obs_source_t *ctx;
+
+	/* audio (hilo de audio de OBS) */
+	pthread_mutex_t core_mtx;
+	struct censor_core core;
+	bool core_ready;
+	uint32_t sample_rate;
+	int channels;
+	size_t want_delay_frames;
+	float *mono;
+	size_t mono_cap;
+	audio_resampler_t *resampler;
+
+	/* cola hacia el reconocedor */
+	pthread_mutex_t q_mtx;
+	int16_t *queue;
+	size_t q_head, q_count;
+	uint64_t rec_origin;      /* muestra de entrada donde empieza el reconocedor */
+	uint64_t q_in_samples16;  /* muestras de 16 kHz encoladas desde el origen */
+	bool rec_reset;           /* reiniciar el reconocedor (cola desbordada) */
+
+	/* hilo del reconocedor */
+	pthread_t thread;
+	bool thread_ok;
+	volatile bool stop;
+	os_event_t *wake;
+
+	/* ajustes (protegidos por set_mtx) */
+	pthread_mutex_t set_mtx;
+	int sens;
+	double pre_s, post_s;
+	char *list_path, *white_path, *model_path;
+	bool reload_lists;
+	bool reload_model;
+
+	/* propios del hilo del reconocedor */
+	VoskModel *model;
+	VoskRecognizer *rec;
+	char *loaded_model_path;
+	struct censura_list list, white;
+	int64_t list_mtime, white_mtime;
+	uint64_t last_check_ns;
+	uint64_t censored_count;
+	bool warned_lag;
+
+	obs_hotkey_pair_id hotkeys;
+};
+
+/* ---------- utilidades ---------- */
+
+static int64_t file_mtime(const char *path)
+{
+	if (!path || !*path)
+		return -1;
+#ifdef _WIN32
+	wchar_t wpath[1024];
+	WIN32_FILE_ATTRIBUTE_DATA fad;
+	if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, 1024))
+		return -1;
+	if (!GetFileAttributesExW(wpath, GetFileExInfoStandard, &fad))
+		return -1;
+	return ((int64_t)fad.ftLastWriteTime.dwHighDateTime << 32) |
+	       fad.ftLastWriteTime.dwLowDateTime;
+#else
+	struct stat st;
+	if (stat(path, &st) != 0)
+		return -1;
+	return (int64_t)st.st_mtime;
+#endif
+}
+
+/* Copia la lista por defecto a la carpeta de configuracion del usuario
+ * (escribible) la primera vez, y devuelve su ruta. */
+static char *default_list_path(const char *name)
+{
+	char *cfg = obs_module_config_path(name);
+	if (!cfg)
+		return NULL;
+	if (!os_file_exists(cfg)) {
+		char *dir = obs_module_config_path("");
+		char *src = obs_module_file(name);
+		if (dir) {
+			os_mkdirs(dir);
+			bfree(dir);
+		}
+		if (src) {
+			os_copyfile(src, cfg);
+			bfree(src);
+		}
+	}
+	return cfg;
+}
+
+static const char *ct_get_name(void *unused)
+{
+	UNUSED_PARAMETER(unused);
+	return T_("Censortron");
+}
+
+/* ---------- reconocedor ---------- */
+
+struct match_ctx {
+	struct censortron *ct;
+	const struct censura_word *words;
+	bool final;
+};
+
+static void on_match(void *param, size_t first, size_t last,
+		     const struct censura_entry *e)
+{
+	struct match_ctx *m = param;
+	struct censortron *ct = m->ct;
+	double pre, post;
+	uint64_t origin;
+	double sr = (double)ct->sample_rate;
+
+	pthread_mutex_lock(&ct->set_mtx);
+	pre = ct->pre_s;
+	post = ct->post_s;
+	pthread_mutex_unlock(&ct->set_mtx);
+
+	pthread_mutex_lock(&ct->q_mtx);
+	origin = ct->rec_origin;
+	pthread_mutex_unlock(&ct->q_mtx);
+
+	double s = m->words[first].start - pre;
+	double en = m->words[last].end + post;
+	if (s < 0)
+		s = 0;
+	uint64_t a = origin + (uint64_t)(s * sr);
+	uint64_t b = origin + (uint64_t)(en * sr);
+
+	pthread_mutex_lock(&ct->core_mtx);
+	if (ct->core_ready) {
+		uint64_t emitted = ct->core.in_pos > ct->core.delay_frames
+					   ? ct->core.in_pos - ct->core.delay_frames
+					   : 0;
+		if (b > emitted && a < emitted && m->final)
+			blog(LOG_WARNING,
+			     "[Censortron] '%s' detectada tarde: parte ya se habia emitido. "
+			     "Sube el retardo si pasa a menudo.",
+			     e->original);
+		core_add_interval(&ct->core, a, b);
+	}
+	pthread_mutex_unlock(&ct->core_mtx);
+
+	if (m->final) {
+		ct->censored_count++;
+		blog(LOG_INFO, "[Censortron] censurada: '%s' (total sesion: %llu)",
+		     e->original, (unsigned long long)ct->censored_count);
+	}
+}
+
+static void process_json(struct censortron *ct, const char *json, bool final)
+{
+	obs_data_t *d;
+	obs_data_array_t *arr;
+	struct censura_word words[64];
+	size_t n = 0, count;
+	int sens;
+
+	if (!json || !*json)
+		return;
+	d = obs_data_create_from_json(json);
+	if (!d)
+		return;
+	arr = obs_data_get_array(d, final ? "result" : "partial_result");
+	if (!arr) {
+		obs_data_release(d);
+		return;
+	}
+	count = obs_data_array_count(arr);
+	for (size_t i = 0; i < count && n < 64; i++) {
+		obs_data_t *w = obs_data_array_item(arr, i);
+		const char *txt = obs_data_get_string(w, "word");
+		if (txt && *txt) {
+			censura_phonetic_key(txt, words[n].key, CENSURA_KEY_LEN);
+			words[n].start = obs_data_get_double(w, "start");
+			words[n].end = obs_data_get_double(w, "end");
+			n++;
+		}
+		obs_data_release(w);
+	}
+	obs_data_array_release(arr);
+	obs_data_release(d);
+
+	pthread_mutex_lock(&ct->set_mtx);
+	sens = ct->sens;
+	pthread_mutex_unlock(&ct->set_mtx);
+
+	/* los resultados parciales pueden cambiar: ahi solo coincidencias
+	 * exactas, para adelantar el tapado sin falsos positivos */
+	struct match_ctx m = {ct, words, final};
+	censura_find(&ct->list, &ct->white, words, n,
+		     final ? sens : SENS_BAJA, on_match, &m);
+}
+
+static void check_vocabulary(struct censortron *ct)
+{
+	size_t missing = 0;
+	if (!ct->model)
+		return;
+	for (size_t i = 0; i < ct->list.count; i++) {
+		const struct censura_entry *e = &ct->list.entries[i];
+		char low[512];
+		size_t k = 0;
+		if (e->nwords != 1 || e->wildcard)
+			continue;
+		for (const char *p = e->original; *p && k + 1 < sizeof(low); p++)
+			low[k++] = (*p >= 'A' && *p <= 'Z') ? (char)(*p + 32) : *p;
+		low[k] = 0;
+		if (vosk_model_find_word(ct->model, low) < 0)
+			missing++;
+	}
+	if (missing)
+		blog(LOG_INFO,
+		     "[Censortron] %llu palabras de tu lista no estan en el vocabulario "
+		     "del modelo; se detectan por parecido fonetico.",
+		     (unsigned long long)missing);
+}
+
+static void load_lists(struct censortron *ct, bool force)
+{
+	char *lp, *wp;
+	int64_t lm, wm;
+
+	pthread_mutex_lock(&ct->set_mtx);
+	lp = bstrdup(ct->list_path);
+	wp = bstrdup(ct->white_path);
+	force = force || ct->reload_lists;
+	ct->reload_lists = false;
+	pthread_mutex_unlock(&ct->set_mtx);
+
+	lm = file_mtime(lp);
+	wm = file_mtime(wp);
+	if (force || lm != ct->list_mtime) {
+		struct censura_list nl;
+		censura_list_init(&nl);
+		if (lp && *lp && censura_list_load(&nl, lp)) {
+			censura_list_free(&ct->list);
+			ct->list = nl;
+			blog(LOG_INFO, "[Censortron] lista cargada: %llu entradas (%s)",
+			     (unsigned long long)ct->list.count, lp);
+			check_vocabulary(ct);
+		} else {
+			censura_list_free(&nl);
+			if (lp && *lp)
+				blog(LOG_WARNING,
+				     "[Censortron] no se pudo leer la lista: %s", lp);
+		}
+		ct->list_mtime = lm;
+	}
+	if (force || wm != ct->white_mtime) {
+		struct censura_list nw;
+		censura_list_init(&nw);
+		if (wp && *wp && censura_list_load(&nw, wp)) {
+			censura_list_free(&ct->white);
+			ct->white = nw;
+		} else {
+			censura_list_free(&nw);
+		}
+		ct->white_mtime = wm;
+	}
+	bfree(lp);
+	bfree(wp);
+}
+
+static void load_model(struct censortron *ct)
+{
+	char *mp;
+	pthread_mutex_lock(&ct->set_mtx);
+	mp = bstrdup(ct->model_path);
+	ct->reload_model = false;
+	pthread_mutex_unlock(&ct->set_mtx);
+
+	if (ct->model && ct->loaded_model_path && mp &&
+	    strcmp(mp, ct->loaded_model_path) == 0) {
+		bfree(mp);
+		return;
+	}
+	if (ct->rec) {
+		vosk_recognizer_free(ct->rec);
+		ct->rec = NULL;
+	}
+	if (ct->model) {
+		vosk_model_free(ct->model);
+		ct->model = NULL;
+	}
+	bfree(ct->loaded_model_path);
+	ct->loaded_model_path = mp;
+	if (!mp || !*mp) {
+		blog(LOG_WARNING, "[Censortron] no hay modelo de voz configurado");
+		return;
+	}
+	ct->model = vosk_model_new(mp);
+	if (!ct->model) {
+		blog(LOG_ERROR,
+		     "[Censortron] no se pudo cargar el modelo de voz en '%s'. "
+		     "Revisa la guia de instalacion.",
+		     mp);
+		return;
+	}
+	blog(LOG_INFO, "[Censortron] modelo de voz cargado: %s", mp);
+	check_vocabulary(ct);
+}
+
+static void new_recognizer(struct censortron *ct)
+{
+	if (ct->rec)
+		vosk_recognizer_free(ct->rec);
+	ct->rec = NULL;
+	if (!ct->model)
+		return;
+	ct->rec = vosk_recognizer_new(ct->model, (float)REC_RATE);
+	if (ct->rec) {
+		vosk_recognizer_set_words(ct->rec, 1);
+		vosk_recognizer_set_partial_words(ct->rec, 1);
+	}
+	/* el reconocedor cuenta el tiempo desde que se crea: el origen pasa a
+	 * ser la muestra que corresponde a lo que haya en la cola ahora */
+	pthread_mutex_lock(&ct->q_mtx);
+	ct->rec_origin += (uint64_t)((double)(ct->q_in_samples16 - ct->q_count) *
+				     ct->sample_rate / REC_RATE);
+	ct->q_in_samples16 = ct->q_count;
+	ct->rec_reset = false;
+	pthread_mutex_unlock(&ct->q_mtx);
+}
+
+static void *rec_thread(void *data)
+{
+	struct censortron *ct = data;
+	int16_t chunk[REC_CHUNK];
+
+	os_set_thread_name("censortron-voz");
+	vosk_set_log_level(-1);
+	load_model(ct);
+	load_lists(ct, true);
+	new_recognizer(ct);
+
+	while (!ct->stop) {
+		uint64_t now = os_gettime_ns();
+		size_t got = 0;
+		bool reset;
+
+		os_event_timedwait(ct->wake, 50);
+		if (ct->stop)
+			break;
+
+		if (ct->reload_model) {
+			load_model(ct);
+			new_recognizer(ct);
+		}
+		if (ct->reload_lists || now - ct->last_check_ns > 2000000000ULL) {
+			load_lists(ct, false);
+			ct->last_check_ns = now;
+		}
+
+		pthread_mutex_lock(&ct->q_mtx);
+		reset = ct->rec_reset;
+		pthread_mutex_unlock(&ct->q_mtx);
+		if (reset)
+			new_recognizer(ct);
+
+		for (;;) {
+			size_t pending;
+			pthread_mutex_lock(&ct->q_mtx);
+			got = ct->q_count < REC_CHUNK ? ct->q_count : REC_CHUNK;
+			for (size_t i = 0; i < got; i++)
+				chunk[i] = ct->queue[(ct->q_head + i) % REC_QUEUE_LEN];
+			ct->q_head = (ct->q_head + got) % REC_QUEUE_LEN;
+			ct->q_count -= got;
+			pending = ct->q_count;
+			pthread_mutex_unlock(&ct->q_mtx);
+			if (!got)
+				break;
+			if (!ct->rec)
+				continue; /* sin modelo: se descarta */
+
+			if (pending > REC_RATE && !ct->warned_lag) {
+				blog(LOG_WARNING,
+				     "[Censortron] el reconocedor va con retraso; "
+				     "el equipo puede ir justo de CPU");
+				ct->warned_lag = true;
+			}
+			if (vosk_recognizer_accept_waveform_s(ct->rec, chunk,
+							      (int)got) == 1)
+				process_json(ct, vosk_recognizer_result(ct->rec), true);
+			else
+				process_json(ct, vosk_recognizer_partial_result(ct->rec),
+					     false);
+		}
+	}
+	return NULL;
+}
+
+/* ---------- audio ---------- */
+
+static void push_to_recognizer(struct censortron *ct, const float *mono,
+			       uint32_t frames)
+{
+	uint8_t *out[MAX_AV_PLANES] = {0};
+	uint32_t out_frames = 0;
+	uint64_t ts = 0;
+	const uint8_t *in[MAX_AV_PLANES] = {(const uint8_t *)mono};
+
+	if (!ct->resampler) {
+		struct resample_info src = {ct->sample_rate, AUDIO_FORMAT_FLOAT_PLANAR,
+					    SPEAKERS_MONO};
+		struct resample_info dst = {REC_RATE, AUDIO_FORMAT_16BIT,
+					    SPEAKERS_MONO};
+		ct->resampler = audio_resampler_create(&dst, &src);
+		if (!ct->resampler)
+			return;
+	}
+	if (!audio_resampler_resample(ct->resampler, out, &out_frames, &ts, in,
+				      frames))
+		return;
+
+	const int16_t *s = (const int16_t *)out[0];
+	pthread_mutex_lock(&ct->q_mtx);
+	if (ct->q_count + out_frames > REC_QUEUE_LEN) {
+		/* el reconocedor no da abasto: vaciar y reiniciar */
+		ct->q_count = 0;
+		ct->rec_reset = true;
+	}
+	for (uint32_t i = 0; i < out_frames; i++) {
+		size_t pos = (ct->q_head + ct->q_count) % REC_QUEUE_LEN;
+		ct->queue[pos] = s[i];
+		ct->q_count++;
+	}
+	ct->q_in_samples16 += out_frames;
+	pthread_mutex_unlock(&ct->q_mtx);
+	os_event_signal(ct->wake);
+}
+
+static struct obs_audio_data *ct_filter_audio(void *data,
+					      struct obs_audio_data *audio)
+{
+	struct censortron *ct = data;
+	float *planes[CORE_MAX_CH] = {0};
+	uint32_t frames = audio->frames;
+
+	if (!frames)
+		return audio;
+
+	pthread_mutex_lock(&ct->core_mtx);
+	if (!ct->core_ready || ct->core.delay_frames != ct->want_delay_frames) {
+		/* (re)inicio del bufer: el directo se queda en silencio el tiempo
+		 * del retardo */
+		if (ct->core_ready) {
+			struct censor_core old = ct->core;
+			core_init(&ct->core, ct->sample_rate, ct->channels,
+				  ct->want_delay_frames);
+			ct->core.in_pos = old.in_pos;
+			ct->core.tapado = old.tapado;
+			ct->core.tone_hz = old.tone_hz;
+			ct->core.volume = old.volume;
+			ct->core.sound = old.sound;
+			ct->core.active = old.active;
+			core_free(&old);
+		} else {
+			core_init(&ct->core, ct->sample_rate, ct->channels,
+				  ct->want_delay_frames);
+		}
+		ct->core_ready = true;
+	}
+	pthread_mutex_unlock(&ct->core_mtx);
+
+	for (int ch = 0; ch < ct->channels; ch++)
+		planes[ch] = (float *)audio->data[ch];
+
+	/* mezcla mono para el reconocedor, antes de tocar el audio */
+	if (ct->mono_cap < frames) {
+		ct->mono = brealloc(ct->mono, frames * sizeof(float));
+		ct->mono_cap = frames;
+	}
+	for (uint32_t i = 0; i < frames; i++) {
+		float acc = 0.0f;
+		int n = 0;
+		for (int ch = 0; ch < ct->channels; ch++) {
+			if (planes[ch]) {
+				acc += planes[ch][i];
+				n++;
+			}
+		}
+		ct->mono[i] = n ? acc / (float)n : 0.0f;
+	}
+	if (ct->thread_ok)
+		push_to_recognizer(ct, ct->mono, frames);
+
+	pthread_mutex_lock(&ct->core_mtx);
+	core_process(&ct->core, planes, frames);
+	pthread_mutex_unlock(&ct->core_mtx);
+	return audio;
+}
+
+/* ---------- ajustes ---------- */
+
+static void ct_update(void *data, obs_data_t *settings)
+{
+	struct censortron *ct = data;
+	int delay_ms = (int)obs_data_get_int(settings, S_DELAY);
+	int tapado = (int)obs_data_get_int(settings, S_TAPADO);
+	double vol_db = obs_data_get_double(settings, S_VOLUME);
+	const char *sound = obs_data_get_string(settings, S_SOUND);
+	const char *list = obs_data_get_string(settings, S_LIST);
+	const char *white = obs_data_get_string(settings, S_WHITE);
+	const char *model = obs_data_get_string(settings, S_MODEL);
+	float *snd = NULL;
+	size_t snd_frames = 0;
+	int snd_ch = 0;
+
+	if (delay_ms < 0)
+		delay_ms = 0;
+	if (tapado == TAPADO_AUDIO && sound && *sound) {
+		if (!wav_load(sound, ct->sample_rate, &snd, &snd_frames, &snd_ch))
+			blog(LOG_WARNING,
+			     "[Censortron] no se pudo leer el audio '%s' (usa .wav); "
+			     "se usara el pitido",
+			     sound);
+	}
+
+	pthread_mutex_lock(&ct->set_mtx);
+	ct->sens = (int)obs_data_get_int(settings, S_SENS);
+	ct->pre_s = obs_data_get_int(settings, S_PRE) / 1000.0;
+	ct->post_s = obs_data_get_int(settings, S_POST) / 1000.0;
+	if (!ct->list_path || strcmp(ct->list_path, list) != 0 ||
+	    !ct->white_path || strcmp(ct->white_path, white) != 0)
+		ct->reload_lists = true;
+	if (!ct->model_path || strcmp(ct->model_path, model) != 0)
+		ct->reload_model = true;
+	bfree(ct->list_path);
+	bfree(ct->white_path);
+	bfree(ct->model_path);
+	ct->list_path = bstrdup(list);
+	ct->white_path = bstrdup(white);
+	ct->model_path = bstrdup(model);
+	pthread_mutex_unlock(&ct->set_mtx);
+
+	pthread_mutex_lock(&ct->core_mtx);
+	ct->want_delay_frames =
+		(size_t)((uint64_t)delay_ms * ct->sample_rate / 1000);
+	if (!ct->core_ready) {
+		core_init(&ct->core, ct->sample_rate, ct->channels,
+			  ct->want_delay_frames);
+		ct->core_ready = true;
+	}
+	ct->core.tone_hz = (float)obs_data_get_int(settings, S_TONE);
+	ct->core.volume = (float)pow(10.0, vol_db / 20.0);
+	free(ct->core.sound.data);
+	ct->core.sound.data = snd;
+	ct->core.sound.frames = snd_frames;
+	ct->core.sound.channels = snd_ch;
+	ct->core.tapado = (tapado == TAPADO_AUDIO && !snd) ? TAPADO_PITIDO
+							   : tapado;
+	pthread_mutex_unlock(&ct->core_mtx);
+
+	os_event_signal(ct->wake);
+}
+
+static void ct_defaults(obs_data_t *s)
+{
+	char *list = default_list_path("palabras.txt");
+	char *white = default_list_path("palabras_seguras.txt");
+	char *model = obs_module_file("modelo-es");
+
+	obs_data_set_default_int(s, S_DELAY, 1500);
+	obs_data_set_default_int(s, S_SENS, SENS_MEDIA);
+	obs_data_set_default_int(s, S_PRE, 80);
+	obs_data_set_default_int(s, S_POST, 60);
+	obs_data_set_default_int(s, S_TAPADO, TAPADO_PITIDO);
+	obs_data_set_default_int(s, S_TONE, 1000);
+	obs_data_set_default_double(s, S_VOLUME, -10.0);
+	obs_data_set_default_string(s, S_LIST, list ? list : "");
+	obs_data_set_default_string(s, S_WHITE, white ? white : "");
+	obs_data_set_default_string(s, S_MODEL, model ? model : "");
+	bfree(list);
+	bfree(white);
+	bfree(model);
+}
+
+static bool tapado_changed(obs_properties_t *props, obs_property_t *p,
+			   obs_data_t *s)
+{
+	int t = (int)obs_data_get_int(s, S_TAPADO);
+	UNUSED_PARAMETER(p);
+	obs_property_set_visible(obs_properties_get(props, S_TONE),
+				 t == TAPADO_PITIDO);
+	obs_property_set_visible(obs_properties_get(props, S_SOUND),
+				 t == TAPADO_AUDIO);
+	obs_property_set_visible(obs_properties_get(props, S_VOLUME),
+				 t != TAPADO_SILENCIO);
+	return true;
+}
+
+static bool reload_clicked(obs_properties_t *props, obs_property_t *p,
+			   void *data)
+{
+	struct censortron *ct = data;
+	UNUSED_PARAMETER(props);
+	UNUSED_PARAMETER(p);
+	pthread_mutex_lock(&ct->set_mtx);
+	ct->reload_lists = true;
+	pthread_mutex_unlock(&ct->set_mtx);
+	os_event_signal(ct->wake);
+	return false;
+}
+
+static obs_properties_t *ct_properties(void *data)
+{
+	obs_properties_t *props = obs_properties_create();
+	obs_property_t *p;
+
+	obs_properties_add_text(props, "info", T_("Info"), OBS_TEXT_INFO);
+
+	p = obs_properties_add_int_slider(props, S_DELAY, T_("Retardo"), 500,
+					  3000, 50);
+	obs_property_int_set_suffix(p, " ms");
+	obs_property_set_long_description(p, T_("Retardo.Ayuda"));
+
+	p = obs_properties_add_list(props, S_SENS, T_("Sensibilidad"),
+				    OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
+	obs_property_list_add_int(p, T_("Sensibilidad.Baja"), SENS_BAJA);
+	obs_property_list_add_int(p, T_("Sensibilidad.Media"), SENS_MEDIA);
+	obs_property_list_add_int(p, T_("Sensibilidad.Alta"), SENS_ALTA);
+
+	p = obs_properties_add_int(props, S_PRE, T_("MargenAntes"), 0, 400, 10);
+	obs_property_int_set_suffix(p, " ms");
+	p = obs_properties_add_int(props, S_POST, T_("MargenDespues"), 0, 400,
+				   10);
+	obs_property_int_set_suffix(p, " ms");
+
+	p = obs_properties_add_list(props, S_TAPADO, T_("Tapado"),
+				    OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
+	obs_property_list_add_int(p, T_("Tapado.Pitido"), TAPADO_PITIDO);
+	obs_property_list_add_int(p, T_("Tapado.Audio"), TAPADO_AUDIO);
+	obs_property_list_add_int(p, T_("Tapado.Silencio"), TAPADO_SILENCIO);
+	obs_property_set_modified_callback(p, tapado_changed);
+
+	p = obs_properties_add_int_slider(props, S_TONE, T_("Tono"), 300, 3000,
+					  50);
+	obs_property_int_set_suffix(p, " Hz");
+	obs_properties_add_path(props, S_SOUND, T_("ArchivoAudio"),
+				OBS_PATH_FILE, T_("FiltroWav"), NULL);
+	p = obs_properties_add_float_slider(props, S_VOLUME, T_("Volumen"),
+					    -40.0, 0.0, 0.5);
+	obs_property_float_set_suffix(p, " dB");
+
+	obs_properties_add_path(props, S_LIST, T_("ListaPalabras"),
+				OBS_PATH_FILE, T_("FiltroTxt"), NULL);
+	obs_properties_add_path(props, S_WHITE, T_("ListaBlanca"),
+				OBS_PATH_FILE, T_("FiltroTxt"), NULL);
+	obs_properties_add_button(props, "recargar", T_("RecargarListas"),
+				  reload_clicked);
+	obs_properties_add_path(props, S_MODEL, T_("Modelo"),
+				OBS_PATH_DIRECTORY, NULL, NULL);
+	UNUSED_PARAMETER(data);
+	return props;
+}
+
+/* ---------- atajos de teclado ---------- */
+
+static bool hk_on(void *data, obs_hotkey_pair_id id, obs_hotkey_t *hk,
+		  bool pressed)
+{
+	struct censortron *ct = data;
+	UNUSED_PARAMETER(id);
+	UNUSED_PARAMETER(hk);
+	if (!pressed)
+		return false;
+	pthread_mutex_lock(&ct->core_mtx);
+	bool changed = !ct->core.active;
+	ct->core.active = true;
+	pthread_mutex_unlock(&ct->core_mtx);
+	if (changed)
+		blog(LOG_INFO, "[Censortron] censura activada");
+	return changed;
+}
+
+static bool hk_off(void *data, obs_hotkey_pair_id id, obs_hotkey_t *hk,
+		   bool pressed)
+{
+	struct censortron *ct = data;
+	UNUSED_PARAMETER(id);
+	UNUSED_PARAMETER(hk);
+	if (!pressed)
+		return false;
+	pthread_mutex_lock(&ct->core_mtx);
+	bool changed = ct->core.active;
+	ct->core.active = false;
+	pthread_mutex_unlock(&ct->core_mtx);
+	if (changed)
+		blog(LOG_INFO, "[Censortron] censura en pausa");
+	return changed;
+}
+
+/* ---------- ciclo de vida ---------- */
+
+static void *ct_create(obs_data_t *settings, obs_source_t *source)
+{
+	struct censortron *ct = bzalloc(sizeof(*ct));
+	ct->ctx = source;
+	ct->sample_rate = audio_output_get_sample_rate(obs_get_audio());
+	ct->channels = (int)audio_output_get_channels(obs_get_audio());
+	if (ct->channels > CORE_MAX_CH)
+		ct->channels = CORE_MAX_CH;
+	ct->queue = bzalloc(REC_QUEUE_LEN * sizeof(int16_t));
+	pthread_mutex_init(&ct->core_mtx, NULL);
+	pthread_mutex_init(&ct->q_mtx, NULL);
+	pthread_mutex_init(&ct->set_mtx, NULL);
+	os_event_init(&ct->wake, OS_EVENT_TYPE_AUTO);
+	ct->list_mtime = ct->white_mtime = -2;
+
+	ct_update(ct, settings);
+	ct->reload_lists = false;
+	ct->reload_model = false;
+
+	ct->thread_ok = pthread_create(&ct->thread, NULL, rec_thread, ct) == 0;
+	if (!ct->thread_ok)
+		blog(LOG_ERROR, "[Censortron] no se pudo crear el hilo de voz");
+
+	ct->hotkeys = obs_hotkey_pair_register_source(
+		source, "censortron.activar", T_("Atajo.Activar"),
+		"censortron.pausar", T_("Atajo.Pausar"), hk_on, hk_off, ct, ct);
+	return ct;
+}
+
+static void ct_destroy(void *data)
+{
+	struct censortron *ct = data;
+	obs_hotkey_pair_unregister(ct->hotkeys);
+	if (ct->thread_ok) {
+		ct->stop = true;
+		os_event_signal(ct->wake);
+		pthread_join(ct->thread, NULL);
+	}
+	if (ct->rec)
+		vosk_recognizer_free(ct->rec);
+	if (ct->model)
+		vosk_model_free(ct->model);
+	censura_list_free(&ct->list);
+	censura_list_free(&ct->white);
+	if (ct->resampler)
+		audio_resampler_destroy(ct->resampler);
+	free(ct->core.sound.data);
+	core_free(&ct->core);
+	os_event_destroy(ct->wake);
+	pthread_mutex_destroy(&ct->core_mtx);
+	pthread_mutex_destroy(&ct->q_mtx);
+	pthread_mutex_destroy(&ct->set_mtx);
+	bfree(ct->mono);
+	bfree(ct->queue);
+	bfree(ct->list_path);
+	bfree(ct->white_path);
+	bfree(ct->model_path);
+	bfree(ct->loaded_model_path);
+	bfree(ct);
+}
+
+struct obs_source_info censortron_audio_info = {
+	.id = "censortron_audio_filter",
+	.type = OBS_SOURCE_TYPE_FILTER,
+	.output_flags = OBS_SOURCE_AUDIO,
+	.get_name = ct_get_name,
+	.create = ct_create,
+	.destroy = ct_destroy,
+	.update = ct_update,
+	.get_defaults = ct_defaults,
+	.get_properties = ct_properties,
+	.filter_audio = ct_filter_audio,
+};

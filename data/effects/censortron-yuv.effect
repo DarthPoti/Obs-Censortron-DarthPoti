@@ -1,0 +1,80 @@
+// Censortron by DarthPoti - conversion RGB <-> YUV (NV12) para el retardo de video
+// Copyright (C) 2026 DarthPoti
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+uniform float4x4 ViewProj;
+uniform texture2d image;
+uniform texture2d image_uv;
+
+sampler_state def_sampler {
+	Filter   = Linear;
+	AddressU = Clamp;
+	AddressV = Clamp;
+};
+
+struct VertData {
+	float4 pos : POSITION;
+	float2 uv  : TEXCOORD0;
+};
+
+VertData VSDefault(VertData v_in)
+{
+	VertData v_out;
+	v_out.pos = mul(float4(v_in.pos.xyz, 1.0), ViewProj);
+	v_out.uv  = v_in.uv;
+	return v_out;
+}
+
+float4 PSToY(VertData v_in) : TARGET
+{
+	float3 rgb = image.Sample(def_sampler, v_in.uv).rgb;
+	float y = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+	return float4(y, y, y, 1.0);
+}
+
+float4 PSToUV(VertData v_in) : TARGET
+{
+	// al pintar a mitad de tamano, el filtro lineal promedia 2x2 pixeles
+	float3 rgb = image.Sample(def_sampler, v_in.uv).rgb;
+	float y = dot(rgb, float3(0.2126, 0.7152, 0.0722));
+	float u = (rgb.b - y) / 1.8556 + 0.5;
+	float v = (rgb.r - y) / 1.5748 + 0.5;
+	return float4(u, v, 0.0, 1.0);
+}
+
+float4 PSFromYUV(VertData v_in) : TARGET
+{
+	float y = image.Sample(def_sampler, v_in.uv).r;
+	float2 c = image_uv.Sample(def_sampler, v_in.uv).rg - float2(0.5, 0.5);
+	float r = y + 1.5748 * c.y;
+	float b = y + 1.8556 * c.x;
+	float g = (y - 0.2126 * r - 0.0722 * b) / 0.7152;
+	return float4(saturate(float3(r, g, b)), 1.0);
+}
+
+technique ToY
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSToY(v_in);
+	}
+}
+
+technique ToUV
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSToUV(v_in);
+	}
+}
+
+technique FromYUV
+{
+	pass
+	{
+		vertex_shader = VSDefault(v_in);
+		pixel_shader  = PSFromYUV(v_in);
+	}
+}

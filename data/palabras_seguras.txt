@@ -1,0 +1,35 @@
+# Lista blanca — V1.0 (palabras que NUNCA se censuran)
+# Censortron by DarthPoti — Autor: DarthPoti
+# Útil para palabras que contienen o se parecen a otras de la lista.
+disputa
+disputar
+computadora
+computar
+reputación
+diputado
+diputada
+imputar
+imputado
+putativo
+cabra
+cabras
+cojín
+cojear
+pollo
+pollos
+pollito
+pollera
+polla de agua
+culinario
+cultura
+calculo
+vergel
+pitón
+pitorro
+mamá
+mamar teta
+pajarita
+pajarito
+pajar
+concha marina
+hostiario

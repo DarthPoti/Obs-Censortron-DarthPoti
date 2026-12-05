@@ -1,1 +1,45 @@
-# Obs-Censortron-DarthPoti
+# Censortron by DarthPoti
+
+**Plugin de OBS Studio que censura palabras en directo.** Escucha tu micrófono (y las fuentes de audio que elijas: Discord, juego, navegador…), reconoce lo que se dice **sin internet** y tapa las palabras de tu lista con un pitido, con un audio de tu PC o con silencio, **antes** de que lleguen al directo o a la grabación.
+
+Autor: **DarthPoti** · Versión: **1.0.0 (prototipo)** · Licencia: GPL-3.0-or-later · Windows 10/11 64 bits · OBS Studio 30 o superior (probado para OBS 33)
+
+## Cómo funciona
+
+1. El filtro **Censortron** retrasa la fuente de audio (1.500 ms por defecto).
+2. Mientras tanto, un hilo aparte reconoce la voz con un modelo en español que funciona en tu PC (Vosk, 40 MB, solo procesador).
+3. Cada palabra se compara con tu lista **por cómo suena** (b/v, y/ll, c/k/q, h muda, s/z/c) y con tolerancia a pequeños errores.
+4. Si está en la lista, ese trozo se sustituye por el sonido de censura justo antes de salir.
+5. El filtro **Censortron: retardo de vídeo** retrasa la cámara y el juego lo mismo, para que imagen y sonido vayan a la par.
+
+## Características
+
+- Filtro de audio para cualquier fuente: micrófono, Discord, juego, escritorio. Cada fuente con sus propios ajustes.
+- Sonido de censura por fuente: **pitido clásico** (tono y volumen ajustables), **audio .wav de tu PC** o silencio.
+- Lista de palabras y **lista blanca** en archivos de texto, editables y que se recargan solas, incluso en directo.
+- Lista inicial de 307 palabras (español de España y latinoamericano). Comodín `*` y frases de varias palabras.
+- 3 niveles de sensibilidad.
+- Atajos de teclado para activar o pausar la censura.
+- Retardo de vídeo con 3 modos de memoria: Calidad, Equilibrado y Ahorro de gráfica (usa la RAM).
+- **Actualizaciones desde OBS**: al abrir OBS avisa si hay versión nueva y la instala desde ahí (descarga verificada con SHA-256).
+
+## Instalación
+
+Descarga el instalador de la última versión en [Releases](../../releases) y sigue la [guía de instalación](GUIA-INSTALACION.md).
+
+## Compilar desde el código
+
+```bash
+sudo apt install mingw-w64 nsis zip
+# cabeceras de libobs (código de OBS Studio) y libvosk.dll (rueda de Vosk para Windows)
+OBS_LIBOBS=/ruta/obs-studio/libobs VOSK_DIR=/ruta/vosk MODEL_DIR=/ruta/vosk-model-small-es-0.42 \
+VERSION=1.0.0 scripts/build-windows.sh
+```
+
+Pruebas del núcleo: `gcc -o test tests/test_core.c src/core.c src/matcher.c src/updater.c -lm && ./test`
+
+Las versiones se publican solas: al subir una etiqueta `vX.Y.Z`, GitHub Actions compila, crea el instalador, calcula las huellas y publica la versión, que el actualizador integrado detecta.
+
+## Licencia
+
+Copyright © 2026 DarthPoti. Distribuido bajo la licencia GNU GPL versión 3 o posterior (ver [LICENSE](LICENSE)). Los avisos de componentes de terceros que exige su licencia están en [TERCEROS.md](TERCEROS.md).

@@ -1,0 +1,44 @@
+/*
+ * Censortron by DarthPoti - plugin de censura de palabras para OBS
+ * Copyright (C) 2026 DarthPoti
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+#include <obs-module.h>
+#include "version.h"
+#include "updater.h"
+
+OBS_DECLARE_MODULE()
+OBS_MODULE_USE_DEFAULT_LOCALE("censortron", "es-ES")
+OBS_MODULE_AUTHOR("DarthPoti")
+
+extern struct obs_source_info censortron_audio_info;
+extern struct obs_source_info censortron_video_info;
+
+const char *obs_module_name(void)
+{
+	return "Censortron";
+}
+
+const char *obs_module_description(void)
+{
+	return "Censortron by DarthPoti: censura palabras en directo";
+}
+
+bool obs_module_load(void)
+{
+	obs_register_source(&censortron_audio_info);
+	obs_register_source(&censortron_video_info);
+	blog(LOG_INFO, "[Censortron] by DarthPoti, version %s cargado",
+	     CENSORTRON_VERSION);
+	return true;
+}
+
+void obs_module_post_load(void)
+{
+	censortron_updater_init();
+}
+
+void obs_module_unload(void)
+{
+	censortron_updater_shutdown();
+}
