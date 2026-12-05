@@ -26,6 +26,8 @@
 #include "vosk_api.h"
 
 #define T_(s) obs_module_text(s)
+
+extern void censortron_add_info(obs_properties_t *props, const char *text);
 #define REC_RATE 16000
 #define REC_QUEUE_LEN (REC_RATE * 6) /* 6 s de cola como maximo */
 #define REC_CHUNK (REC_RATE / 10)    /* trozos de 100 ms */
@@ -656,7 +658,7 @@ static obs_properties_t *ct_properties(void *data)
 	obs_properties_t *props = obs_properties_create();
 	obs_property_t *p;
 
-	obs_properties_add_text(props, "info", T_("Info"), OBS_TEXT_INFO);
+	censortron_add_info(props, T_("Info"));
 
 	p = obs_properties_add_int_slider(props, S_DELAY, T_("Retardo"), 500,
 					  3000, 50);

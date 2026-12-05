@@ -15,6 +15,8 @@
 #include <string.h>
 
 #define T_(s) obs_module_text(s)
+
+extern void censortron_add_info(obs_properties_t *props, const char *text);
 #define S_DELAY "retardo_ms"
 #define S_MODE "modo"
 
@@ -328,7 +330,7 @@ static obs_properties_t *rv_properties(void *data)
 	obs_properties_t *props = obs_properties_create();
 	obs_property_t *p;
 	UNUSED_PARAMETER(data);
-	obs_properties_add_text(props, "info", T_("InfoVideo"), OBS_TEXT_INFO);
+	censortron_add_info(props, T_("InfoVideo"));
 	p = obs_properties_add_int_slider(props, S_DELAY, T_("Retardo"), 0,
 					  3000, 50);
 	obs_property_int_set_suffix(p, " ms");
