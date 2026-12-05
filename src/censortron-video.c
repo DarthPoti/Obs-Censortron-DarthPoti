@@ -172,6 +172,20 @@ static void convert_yuv(struct retardo *r, gs_texture_t *src,
 	}
 }
 
+/* Pinta la fuente sin este filtro. Si la fuente no dibuja por su cuenta
+ * (imagenes, colores...), OBS necesita que se use su efecto por defecto. */
+static void render_target(struct retardo *r, obs_source_t *target)
+{
+	obs_source_t *parent = obs_filter_get_parent(r->ctx);
+	uint32_t flags = obs_source_get_output_flags(target);
+	bool custom_draw = (flags & OBS_SOURCE_CUSTOM_DRAW) != 0;
+	bool async = (flags & OBS_SOURCE_ASYNC) != 0;
+	if (target == parent && !custom_draw && !async)
+		obs_source_default_render(target);
+	else
+		obs_source_video_render(target);
+}
+
 static void capture(struct retardo *r, obs_source_t *target)
 {
 	struct slot *s = &r->slots[r->write];
@@ -186,7 +200,7 @@ static void capture(struct retardo *r, obs_source_t *target)
 	if (render_into(dst, r->w, r->h)) {
 		gs_blend_state_push();
 		gs_blend_function(GS_BLEND_ONE, GS_BLEND_ZERO);
-		obs_source_video_render(target);
+		render_target(r, target);
 		gs_blend_state_pop();
 		gs_texrender_end(dst);
 	}
