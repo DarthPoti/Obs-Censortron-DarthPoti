@@ -2,7 +2,7 @@
 
 **Plugin de OBS Studio que censura palabras en directo.** Escucha tu micrófono (y las fuentes de audio que elijas: Discord, juego, navegador…), reconoce lo que se dice **sin internet** y tapa las palabras de tu lista con un pitido, con un audio de tu PC o con silencio, **antes** de que lleguen al directo o a la grabación.
 
-Autor: **DarthPoti** · Versión: **1.0.0 (prototipo)** · Licencia: GPL-3.0-or-later · Windows 10/11 64 bits · OBS Studio 30 o superior (probado para OBS 33)
+Autor: **DarthPoti** · Versión: **1.0.0 (prototipo)** · Licencia: GPL-3.0-or-later · **Windows 10/11, macOS 11+ (Apple Silicon e Intel) y Linux x86_64** · OBS Studio 30 o superior
 
 ## Cómo funciona
 
@@ -21,13 +21,19 @@ Autor: **DarthPoti** · Versión: **1.0.0 (prototipo)** · Licencia: GPL-3.0-or-
 - 3 niveles de sensibilidad.
 - Atajos de teclado para activar o pausar la censura.
 - Retardo de vídeo con 3 modos de memoria: Calidad, Equilibrado y Ahorro de gráfica (usa la RAM).
-- **Actualizaciones desde OBS**: al abrir OBS avisa si hay versión nueva y la instala desde ahí (descarga verificada con SHA-256).
+- **Actualizaciones desde OBS**: al abrir OBS avisa si hay versión nueva. En Windows la descarga, la verifica con SHA-256 y la instala desde ahí; en Mac y Linux abre la página de descarga.
 
 ## Instalación
 
-Descarga el instalador de la última versión en [Releases](../../releases) y sigue la [guía de instalación](GUIA-INSTALACION.md).
+Descarga la última versión para tu sistema en [Releases](../../releases) y sigue la [guía de instalación](GUIA-INSTALACION.md):
+
+- Windows: `Censortron-X.Y.Z-windows-x64-instalador.exe`
+- macOS: `Censortron-X.Y.Z-macos.zip`
+- Linux: `Censortron-X.Y.Z-linux-x86_64.tar.gz`
 
 ## Compilar desde el código
+
+Windows (desde Linux, con MinGW):
 
 ```bash
 sudo apt install mingw-w64 nsis zip
@@ -35,6 +41,11 @@ sudo apt install mingw-w64 nsis zip
 OBS_LIBOBS=/ruta/obs-studio/libobs VOSK_DIR=/ruta/vosk MODEL_DIR=/ruta/vosk-model-small-es-0.42 \
 VERSION=1.0.0 scripts/build-windows.sh
 ```
+
+Linux: `VOSK_DIR=/ruta/vosk scripts/build-linux.sh` (necesita libobs-dev y libcurl-dev).
+macOS: `OBS_SRC=/ruta/obs-studio VOSK_DYLIB=/ruta/libvosk.dyld scripts/build-macos.sh`.
+
+Prueba completa con OBS real (Linux): `tests/obs_harness.c` carga el plugin en libobs, mide el retardo y comprueba que censura una frase sintetizada.
 
 Pruebas del núcleo: `gcc -o test tests/test_core.c src/core.c src/matcher.c src/updater.c -lm && ./test`
 

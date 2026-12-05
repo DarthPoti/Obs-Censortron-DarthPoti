@@ -438,6 +438,342 @@ void censortron_updater_shutdown(void)
 		pthread_detach(upd_thread);
 }
 
+#elif defined(CENSORTRON_UPDATER_POSIX)
+/* macOS y Linux: aviso con dialogo del sistema y enlace a la pagina de
+ * descarga (alli no se puede sustituir el plugin automaticamente con
+ * seguridad: depende de como se instalo OBS). */
+#include <obs-module.h>
+#include <obs-frontend-api.h>
+#include <util/bmem.h>
+#include <util/dstr.h>
+#include <util/platform.h>
+#include <util/threading.h>
+#include <curl/curl.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+#define T_(s) obs_module_text(s)
+#define RELEASES_URL "https://github.com/" CENSORTRON_REPO "/releases/latest"
+
+static pthread_t upd_thread;
+static volatile bool upd_running = false;
+static bool upd_thread_valid = false;
+static pthread_mutex_t upd_mtx = PTHREAD_MUTEX_INITIALIZER;
+
+enum { RES_YES, RES_NO, RES_SKIP, RES_OK };
+
+struct membuf {
+	char *data;
+	size_t len;
+};
+
+static size_t on_data(void *ptr, size_t size, size_t n, void *user)
+{
+	struct membuf *m = user;
+	size_t add = size * n;
+	if (m->len + add > 4 * 1024 * 1024)
+		return 0;
+	m->data = brealloc(m->data, m->len + add + 1);
+	memcpy(m->data + m->len, ptr, add);
+	m->len += add;
+	m->data[m->len] = 0;
+	return add;
+}
+
+static char *http_get(const char *url)
+{
+	struct membuf m = {0};
+	long code = 0;
+	CURL *c = curl_easy_init();
+	if (!c)
+		return NULL;
+	curl_easy_setopt(c, CURLOPT_URL, url);
+	curl_easy_setopt(c, CURLOPT_USERAGENT, "Censortron-Updater");
+	curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
+	curl_easy_setopt(c, CURLOPT_TIMEOUT, 20L);
+	curl_easy_setopt(c, CURLOPT_WRITEFUNCTION, on_data);
+	curl_easy_setopt(c, CURLOPT_WRITEDATA, &m);
+	CURLcode r = curl_easy_perform(c);
+	curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, &code);
+	curl_easy_cleanup(c);
+	if (r != CURLE_OK || code != 200) {
+		bfree(m.data);
+		return NULL;
+	}
+	return m.data;
+}
+
+/* Ejecuta un programa sin pasar por la shell. Devuelve su codigo de salida
+ * o -1 si no se pudo ejecutar. */
+static int run_argv(char *const argv[])
+{
+	pid_t pid = fork();
+	int st = 0;
+	if (pid < 0)
+		return -1;
+	if (pid == 0) {
+		execvp(argv[0], argv);
+		_exit(127);
+	}
+	if (waitpid(pid, &st, 0) < 0 || !WIFEXITED(st))
+		return -1;
+	return WEXITSTATUS(st) == 127 ? -1 : WEXITSTATUS(st);
+}
+
+/* El texto solo lleva cadenas propias y numeros de version (sin notas de
+ * la version), asi que no hay contenido externo en el dialogo. */
+static int dialog(const char *text, bool question)
+{
+#ifdef __APPLE__
+	struct dstr script = {0};
+	struct dstr esc = {0};
+	dstr_copy(&esc, text);
+	dstr_replace(&esc, "\\", "\\\\");
+	dstr_replace(&esc, "\"", "\\\"");
+	if (question)
+		dstr_printf(&script,
+			    "button returned of (display dialog \"%s\" with title "
+			    "\"Censortron by DarthPoti\" buttons {\"%s\", \"%s\", \"%s\"} "
+			    "default button 3)",
+			    esc.array, T_("Update.BotonOmitir"), T_("Update.BotonLuego"),
+			    T_("Update.BotonDescargar"));
+	else
+		dstr_printf(&script,
+			    "display dialog \"%s\" with title \"Censortron by DarthPoti\" "
+			    "buttons {\"OK\"} default button 1",
+			    esc.array);
+	char *argv[] = {"osascript", "-e", script.array, NULL};
+	/* osascript escribe el boton pulsado; aqui basta con su codigo */
+	int r;
+	if (question) {
+		int fd[2];
+		char out[128] = {0};
+		r = RES_NO;
+		if (pipe(fd) == 0) {
+			pid_t pid = fork();
+			if (pid == 0) {
+				dup2(fd[1], 1);
+				close(fd[0]);
+				execvp(argv[0], argv);
+				_exit(127);
+			}
+			close(fd[1]);
+			if (pid > 0) {
+				ssize_t n = read(fd[0], out, sizeof(out) - 1);
+				(void)n;
+				waitpid(pid, NULL, 0);
+			}
+			close(fd[0]);
+			if (strstr(out, T_("Update.BotonDescargar")))
+				r = RES_YES;
+			else if (strstr(out, T_("Update.BotonOmitir")))
+				r = RES_SKIP;
+		}
+	} else {
+		run_argv(argv);
+		r = RES_OK;
+	}
+	dstr_free(&script);
+	dstr_free(&esc);
+	return r;
+#else
+	if (question) {
+		struct dstr t = {0};
+		dstr_printf(&t, "--text=%s", text);
+		char ok[128], no[128], skip[128];
+		snprintf(ok, sizeof(ok), "--ok-label=%s", T_("Update.BotonDescargar"));
+		snprintf(no, sizeof(no), "--cancel-label=%s", T_("Update.BotonLuego"));
+		snprintf(skip, sizeof(skip), "--extra-button=%s", T_("Update.BotonOmitir"));
+		char *argv[] = {"zenity", "--question", "--no-markup",
+				"--title=Censortron by DarthPoti", t.array, ok, no, skip,
+				NULL};
+		int fd[2];
+		char out[128] = {0};
+		int r = RES_NO, code = -1;
+		if (pipe(fd) == 0) {
+			pid_t pid = fork();
+			if (pid == 0) {
+				dup2(fd[1], 1);
+				close(fd[0]);
+				execvp(argv[0], argv);
+				_exit(127);
+			}
+			close(fd[1]);
+			if (pid > 0) {
+				int st = 0;
+				ssize_t n = read(fd[0], out, sizeof(out) - 1);
+				(void)n;
+				waitpid(pid, &st, 0);
+				code = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+			}
+			close(fd[0]);
+		}
+		dstr_free(&t);
+		if (code == 0)
+			r = RES_YES;
+		else if (strstr(out, T_("Update.BotonOmitir")))
+			r = RES_SKIP;
+		else if (code == 127 || code < 0) {
+			blog(LOG_INFO, "[Censortron] %s (%s)", text, RELEASES_URL);
+			r = RES_NO;
+		}
+		return r;
+	} else {
+		struct dstr t = {0};
+		dstr_printf(&t, "--text=%s", text);
+		char *argv[] = {"zenity", "--info", "--no-markup",
+				"--title=Censortron by DarthPoti", t.array, NULL};
+		if (run_argv(argv) < 0)
+			blog(LOG_INFO, "[Censortron] %s", text);
+		dstr_free(&t);
+		return RES_OK;
+	}
+#endif
+}
+
+static void open_url(const char *url)
+{
+#ifdef __APPLE__
+	char *argv[] = {"open", (char *)url, NULL};
+#else
+	char *argv[] = {"xdg-open", (char *)url, NULL};
+#endif
+	if (fork() == 0) {
+		execvp(argv[0], argv);
+		_exit(127);
+	}
+}
+
+static obs_data_t *load_cfg(void)
+{
+	char *path = obs_module_config_path("actualizaciones.json");
+	obs_data_t *d = path ? obs_data_create_from_json_file_safe(path, "bak") : NULL;
+	bfree(path);
+	if (!d)
+		d = obs_data_create();
+	obs_data_set_default_bool(d, "comprobar_al_iniciar", true);
+	return d;
+}
+
+static void save_cfg(obs_data_t *d)
+{
+	char *dir = obs_module_config_path("");
+	char *path = obs_module_config_path("actualizaciones.json");
+	if (dir)
+		os_mkdirs(dir);
+	if (path)
+		obs_data_save_json_safe(d, path, "tmp", "bak");
+	bfree(dir);
+	bfree(path);
+}
+
+static void *check_thread(void *param)
+{
+	bool manual = param != NULL;
+	obs_data_t *cfg = load_cfg();
+	char *json = http_get("https://api.github.com/repos/" CENSORTRON_REPO
+			      "/releases/latest");
+	obs_data_t *d = json ? obs_data_create_from_json(json) : NULL;
+	char version[32] = {0};
+
+	os_set_thread_name("censortron-actualizador");
+	bfree(json);
+	if (d)
+		snprintf(version, sizeof(version), "%s",
+			 obs_data_get_string(d, "tag_name"));
+	obs_data_release(d);
+
+	if (!version[0]) {
+		if (manual)
+			dialog(T_("Update.ErrorConsulta"), false);
+	} else if (censortron_version_compare(version, CENSORTRON_VERSION) <= 0) {
+		if (manual)
+			dialog(T_("Update.AlDia"), false);
+	} else if (manual ||
+		   strcmp(obs_data_get_string(cfg, "omitir_version"), version) != 0) {
+		struct dstr m = {0};
+		dstr_printf(&m, T_("Update.Hay"), version, CENSORTRON_VERSION);
+		dstr_cat(&m, "\n\n");
+		dstr_cat(&m, T_("Update.OpcionesWeb"));
+		int r = dialog(m.array, true);
+		dstr_free(&m);
+		if (r == RES_YES) {
+			open_url(RELEASES_URL);
+		} else if (r == RES_SKIP) {
+			obs_data_set_string(cfg, "omitir_version", version);
+			save_cfg(cfg);
+		}
+	}
+	obs_data_release(cfg);
+	pthread_mutex_lock(&upd_mtx);
+	upd_running = false;
+	pthread_mutex_unlock(&upd_mtx);
+	return NULL;
+}
+
+static void start_check(bool manual)
+{
+	pthread_mutex_lock(&upd_mtx);
+	if (upd_running) {
+		pthread_mutex_unlock(&upd_mtx);
+		return;
+	}
+	if (upd_thread_valid)
+		pthread_join(upd_thread, NULL);
+	upd_running = true;
+	upd_thread_valid = pthread_create(&upd_thread, NULL, check_thread,
+					  manual ? (void *)1 : NULL) == 0;
+	if (!upd_thread_valid)
+		upd_running = false;
+	pthread_mutex_unlock(&upd_mtx);
+}
+
+static void menu_check(void *data)
+{
+	UNUSED_PARAMETER(data);
+	start_check(true);
+}
+
+static void menu_toggle_auto(void *data)
+{
+	obs_data_t *cfg = load_cfg();
+	bool on = !obs_data_get_bool(cfg, "comprobar_al_iniciar");
+	UNUSED_PARAMETER(data);
+	obs_data_set_bool(cfg, "comprobar_al_iniciar", on);
+	save_cfg(cfg);
+	obs_data_release(cfg);
+	blog(LOG_INFO, "[Censortron] %s", on ? T_("Update.AutoOn") : T_("Update.AutoOff"));
+}
+
+static void on_frontend_event(enum obs_frontend_event ev, void *data)
+{
+	UNUSED_PARAMETER(data);
+	if (ev == OBS_FRONTEND_EVENT_FINISHED_LOADING) {
+		obs_data_t *cfg = load_cfg();
+		if (obs_data_get_bool(cfg, "comprobar_al_iniciar"))
+			start_check(false);
+		obs_data_release(cfg);
+	}
+}
+
+void censortron_updater_init(void)
+{
+	obs_frontend_add_tools_menu_item(T_("Menu.Buscar"), menu_check, NULL);
+	obs_frontend_add_tools_menu_item(T_("Menu.Auto"), menu_toggle_auto, NULL);
+	obs_frontend_add_event_callback(on_frontend_event, NULL);
+}
+
+void censortron_updater_shutdown(void)
+{
+	obs_frontend_remove_event_callback(on_frontend_event, NULL);
+	pthread_mutex_lock(&upd_mtx);
+	bool valid = upd_thread_valid;
+	upd_thread_valid = false;
+	pthread_mutex_unlock(&upd_mtx);
+	if (valid)
+		pthread_detach(upd_thread);
+}
+
 #else /* otros sistemas: el actualizador solo existe en Windows */
 void censortron_updater_init(void) {}
 void censortron_updater_shutdown(void) {}

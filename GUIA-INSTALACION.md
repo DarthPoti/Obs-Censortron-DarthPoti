@@ -13,6 +13,21 @@ Autor: DarthPoti · Versión 1.0.0
 
 > Si compilaste tú el plugin sin modelo: descarga `vosk-model-small-es-0.42.zip` de https://alphacephei.com/vosk/models, descomprímelo y renombra la carpeta a `modelo-es` dentro de `C:\Program Files\obs-studio\data\obs-plugins\censortron\`.
 
+### macOS
+
+1. Cierra OBS. Descarga `Censortron-X.Y.Z-macos.zip` y descomprímelo.
+2. Haz doble clic en `instalar.command`. Si macOS no lo deja abrir: clic derecho → Abrir → Abrir.
+3. El plugin queda en `~/Library/Application Support/obs-studio/plugins/censortron.plugin`.
+4. Como aún no está firmado por Apple, si OBS no lo carga, abre Terminal y ejecuta:
+   `xattr -r -d com.apple.quarantine ~/Library/Application\ Support/obs-studio/plugins/censortron.plugin`
+
+### Linux
+
+1. Cierra OBS. Descarga `Censortron-X.Y.Z-linux-x86_64.tar.gz` y descomprímelo.
+2. Ejecuta `./instalar.sh` en esa carpeta. Se instala en `~/.config/obs-studio/plugins/censortron`.
+3. Funciona con OBS instalado desde los paquetes de tu distribución o el PPA oficial. La versión Flatpak de OBS no carga plugins externos de esta forma.
+4. Para ver los avisos de actualización hace falta `zenity` (viene en la mayoría de escritorios).
+
 ## 2. Censurar el micrófono
 
 1. En OBS, clic derecho en tu micrófono (Mezclador de audio) → **Filtros**.
@@ -41,7 +56,10 @@ Si usas croma o máscaras en la cámara, coloca el retardo **antes** de esos fil
 
 ## 4. Tu lista de palabras
 
-- Las listas están en `%APPDATA%\obs-studio\plugin_config\censortron\`: `palabras.txt` y `palabras_seguras.txt` (lista blanca).
+- Las listas están en la carpeta de configuración de OBS, `plugin_config/censortron/`: `palabras.txt` y `palabras_seguras.txt` (lista blanca).
+  - Windows: `%APPDATA%\obs-studio\plugin_config\censortron\`
+  - macOS: `~/Library/Application Support/obs-studio/plugin_config/censortron/`
+  - Linux: `~/.config/obs-studio/plugin_config/censortron/`
 - Una palabra o frase por línea. `#` al principio = comentario. `*` al final = comodín (`jod*`).
 - Al guardar el archivo, Censortron lo recarga solo en unos segundos (o pulsa «Recargar listas»).
 - Las actualizaciones del plugin **no tocan** tus listas.
@@ -52,7 +70,9 @@ Ajustes → Atajos: busca «Censortron: activar censura» y «Censortron: pausar
 
 ## 6. Actualizaciones
 
-- Al abrir OBS, Censortron comprueba si hay versión nueva. Si la hay, te avisa y puedes **instalarla desde ahí**: descarga el instalador, comprueba su huella SHA-256 y lo abre. El instalador te pedirá cerrar OBS.
+- Al abrir OBS, Censortron comprueba si hay versión nueva. Si la hay, te avisa.
+  - **Windows:** puedes instalarla desde ahí. Descarga el instalador, comprueba su huella SHA-256 y lo abre. El instalador te pedirá cerrar OBS.
+  - **macOS y Linux:** abre la página de descarga; instala el nuevo paquete igual que el primero.
 - También: **Herramientas → Censortron: buscar actualizaciones**.
 - Para desactivar el aviso al iniciar: Herramientas → Censortron: activar/desactivar aviso.
 

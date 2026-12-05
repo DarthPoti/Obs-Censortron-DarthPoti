@@ -7,4 +7,4 @@
 - Lista de 307 palabras (España y Latinoamérica) y lista blanca, con recarga automática.
 - Filtro de retardo de vídeo con modos Calidad, Equilibrado y Ahorro de gráfica.
 - Actualizador integrado en OBS (aviso al iniciar, instalación verificada con SHA-256).
-- Instalador para Windows.
+- Instalador para Windows y paquetes para macOS (Apple Silicon e Intel) y Linux x86_64.

@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Censortron by DarthPoti - compila el plugin para macOS (Apple Silicon e Intel)
+# Copyright (C) 2026 DarthPoti
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Ejecutar en macOS con Xcode Command Line Tools.
+# Uso: OBS_SRC=/ruta/obs-studio VOSK_DYLIB=/ruta/libvosk.dyld [MODEL_DIR=...] [VERSION=1.0.0] scripts/build-macos.sh
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+: "${OBS_SRC:?Indica OBS_SRC (codigo de OBS Studio)}"
+: "${VOSK_DYLIB:?Indica VOSK_DYLIB (libvosk de la rueda macOS de Vosk)}"
+VERSION=${VERSION:-1.0.0}
+OUT="$ROOT/build/macos"
+NAME="Censortron-$VERSION-macos"
+BUNDLE="$OUT/$NAME/censortron.plugin"
+rm -rf "$OUT"; mkdir -p "$OUT/shim" "$BUNDLE/Contents/MacOS" "$BUNDLE/Contents/Resources"
+
+cat > "$OUT/shim/obsconfig.h" <<'H'
+#pragma once
+#define OBS_RELEASE_CANDIDATE 0
+#define OBS_BETA 0
+H
+
+cp "$VOSK_DYLIB" "$BUNDLE/Contents/MacOS/libvosk.dylib"
+install_name_tool -id @rpath/libvosk.dylib "$BUNDLE/Contents/MacOS/libvosk.dylib"
+
+clang -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -O2 -std=gnu11 \
+  -Wall -Wno-unused-parameter -Wno-missing-braces \
+  -DCENSORTRON_VERSION="\"$VERSION\"" -DCENSORTRON_UPDATER_POSIX \
+  -I"$OUT/shim" -I"$OBS_SRC/libobs" -I"$OBS_SRC/UI/obs-frontend-api" -I"$ROOT/include" \
+  "$ROOT"/src/*.c -bundle -undefined dynamic_lookup \
+  "$BUNDLE/Contents/MacOS/libvosk.dylib" -lcurl \
+  -Wl,-rpath,@loader_path -o "$BUNDLE/Contents/MacOS/censortron"
+
+cp -r "$ROOT/data/." "$BUNDLE/Contents/Resources/"
+if [ -n "${MODEL_DIR:-}" ] && [ -d "$MODEL_DIR" ]; then
+  cp -r "$MODEL_DIR" "$BUNDLE/Contents/Resources/modelo-es"
+else
+  echo "AVISO: sin modelo de voz; ver GUIA-INSTALACION.md"
+fi
+cat > "$BUNDLE/Contents/Info.plist" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>censortron</string>
+  <key>CFBundleIdentifier</key><string>com.darthpoti.censortron</string>
+  <key>CFBundleExecutable</key><string>censortron</string>
+  <key>CFBundlePackageType</key><string>BNDL</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>$VERSION</string>
+  <key>NSHumanReadableCopyright</key><string>Copyright (C) 2026 DarthPoti - GPL-3.0-or-later</string>
+  <key>LSMinimumSystemVersion</key><string>11.0</string>
+</dict></plist>
+PL
+# firma local (sin cuenta de Apple Developer): necesaria para cargar en Apple Silicon
+codesign --force --sign - "$BUNDLE/Contents/MacOS/libvosk.dylib"
+codesign --force --deep --sign - "$BUNDLE"
+
+cp "$ROOT/LICENSE" "$ROOT/README.md" "$ROOT/GUIA-INSTALACION.md" "$ROOT/TERCEROS.md" "$OUT/$NAME/"
+cat > "$OUT/$NAME/instalar.command" <<'SH'
+#!/bin/bash
+# Censortron by DarthPoti - instala el plugin para tu usuario (doble clic)
+set -e
+cd "$(dirname "$0")"
+DEST="$HOME/Library/Application Support/obs-studio/plugins"
+mkdir -p "$DEST"
+rm -rf "$DEST/censortron.plugin"
+cp -R censortron.plugin "$DEST/"
+xattr -r -d com.apple.quarantine "$DEST/censortron.plugin" 2>/dev/null || true
+echo "Censortron instalado. Abre OBS y añade el filtro."
+SH
+chmod +x "$OUT/$NAME/instalar.command"
+(cd "$OUT" && ditto -c -k --keepParent "$NAME" "$NAME.zip")
+echo "Listo: $OUT/$NAME.zip"
