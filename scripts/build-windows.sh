@@ -66,7 +66,8 @@ echo "Listo: $PKG.zip"
 
 # 4) instalador (si hay NSIS)
 if command -v makensis >/dev/null; then
-  makensis -V2 -DVERSION="$VERSION" -DPKG="$PKG" \
+  VIVER="$(echo "$VERSION" | sed "s/[^0-9.].*//")"
+  makensis -V2 -DVERSION="$VERSION" -DVIVERSION="${VIVER:-0.0.0}" -DPKG="$PKG" \
     -DOUTFILE="$OUT/Censortron-$VERSION-windows-x64-instalador.exe" \
     "$ROOT/installer/censortron.nsi"
   (cd "$OUT" && sha256sum "Censortron-$VERSION-windows-x64-instalador.exe" "$(basename "$PKG").zip" > SHA256SUMS.txt)

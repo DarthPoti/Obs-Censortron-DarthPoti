@@ -23,7 +23,10 @@ InstallDirRegKey HKLM "SOFTWARE\OBS Studio" ""
 BrandingText "Censortron by DarthPoti"
 SetCompressor /SOLID lzma
 
-VIProductVersion "${VERSION}.0"
+!ifndef VIVERSION
+  !define VIVERSION "${VERSION}"
+!endif
+VIProductVersion "${VIVERSION}.0"
 VIAddVersionKey "ProductName" "Censortron"
 VIAddVersionKey "CompanyName" "DarthPoti"
 VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 DarthPoti - GPL-3.0-or-later"
