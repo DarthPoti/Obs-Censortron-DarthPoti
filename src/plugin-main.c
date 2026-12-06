@@ -7,6 +7,7 @@
 #include <util/dstr.h>
 #include "version.h"
 #include "updater.h"
+#include "guide.h"
 
 OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("censortron", "es-ES")
@@ -56,10 +57,12 @@ bool obs_module_load(void)
 
 void obs_module_post_load(void)
 {
+	censortron_guide_init();
 	censortron_updater_init();
 }
 
 void obs_module_unload(void)
 {
+	censortron_guide_shutdown();
 	censortron_updater_shutdown();
 }

@@ -49,6 +49,7 @@ def main():
     ap.add_argument("--frecuentes", help="lista de frecuencias (palabra cuenta por linea)")
     ap.add_argument("--n-frecuentes", type=int, default=0)
     ap.add_argument("--sin-gramatica", action="store_true", help="ventanas con el modelo completo")
+    ap.add_argument("--fallos", help="TSV con cada palabra no tapada a tiempo y cada pitido sin motivo")
     ap.add_argument("--agrupar", type=int, default=0,
                     help="usar solo las N primeras partes del grupo (separadas por -)")
     a = ap.parse_args()
@@ -68,6 +69,7 @@ def main():
     base = os.path.dirname(os.path.abspath(a.manifiesto))
     grupos = {}
     total_cpu = total_audio = 0.0
+    fallos = open(a.fallos, "w", encoding="utf-8") if a.fallos else None
     for n, f in enumerate(filas):
         ruta, texto = f[0], f[1]
         grupo = f[2] if len(f) > 2 else "general"
@@ -97,6 +99,11 @@ def main():
                         g["a_tiempo"][r] += 1
             else:
                 g["sin_motivo"] += 1
+                if fallos:
+                    fallos.write(f"sobra\t{d['entrada']}\t{grupo}\t{ruta}\t{texto}\n")
+        if fallos:
+            for e in pend:
+                fallos.write(f"falta\t{e}\t{grupo}\t{ruta}\t{texto}\n")
         if (n + 1) % 25 == 0:
             print(f"  {n + 1}/{len(filas)} audios", file=sys.stderr)
 
