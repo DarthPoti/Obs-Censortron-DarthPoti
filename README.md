@@ -10,7 +10,7 @@
 
 **Plugin de OBS Studio que censura palabras en directo.** Escucha tu micrófono (y las fuentes de audio que elijas: Discord, juego, navegador…), reconoce lo que se dice **sin internet** y tapa las palabras de tu lista con un pitido, con un audio de tu PC o con silencio, **antes** de que lleguen al directo o a la grabación.
 
-Autor: **DarthPoti** · Versión: **0.1.0-beta.1** · Licencia: GPL-3.0-or-later · **Windows 10/11, macOS 11+ (Apple Silicon e Intel) y Linux x86_64** · OBS Studio 30 o superior
+Autor: **DarthPoti** · Versión: **1.0.0** · Licencia: GPL-3.0-or-later · **Windows 10/11, macOS 11+ (Apple Silicon e Intel) y Linux x86_64** · OBS Studio 30 o superior
 
 ## Cómo funciona
 
@@ -58,6 +58,12 @@ Prueba completa con OBS real (Linux): `tests/obs_harness.c` carga el plugin en l
 Pruebas del núcleo: `gcc -o test tests/test_core.c src/core.c src/matcher.c src/updater.c -lm && ./test`
 
 Las versiones se publican solas: al subir una etiqueta `vX.Y.Z`, GitHub Actions compila, crea el instalador, calcula las huellas y publica la versión, que el actualizador integrado detecta.
+
+## Uso de IA (transparencia)
+
+Censortron se ha desarrollado con ayuda sustancial de un asistente de programación con IA (Claude, de Anthropic). La IA generó, siguiendo mis indicaciones, gran parte del código en C, los scripts de compilación, el instalador, el actualizador, las pruebas automáticas y el banco de pruebas de voz. Yo (DarthPoti) he definido las funciones y el diseño, he probado el plugin en OBS Studio en Windows y macOS y me encargo de mantenerlo y de atender los fallos que se reporten.
+
+*Censortron was developed with substantial help from an AI coding assistant (Anthropic's Claude). Under my direction, AI generated most of the C code, build scripts, installer, updater, automated tests and the speech test bench. I (DarthPoti) defined the features and design, tested it in OBS Studio on Windows and macOS, and maintain it and handle bug reports.*
 
 ## Licencia
 

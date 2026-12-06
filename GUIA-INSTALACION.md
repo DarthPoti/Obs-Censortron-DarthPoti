@@ -1,6 +1,6 @@
 # Guía de instalación de Censortron by DarthPoti
 
-Autor: DarthPoti · Versión 0.1.0-beta.1
+Autor: DarthPoti · Versión 1.0.0
 
 ## 1. Instalar
 
