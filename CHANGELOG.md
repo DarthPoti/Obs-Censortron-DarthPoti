@@ -1,5 +1,8 @@
 # Historial de versiones
 
+## Sin publicar
+- Mac: la guía y un nuevo LEEME-PRIMERO.txt dentro del zip explican qué hacer si macOS no deja abrir `instalar.command` y ofrece mandarlo a la papelera.
+
 ## Sin publicar (0.1.0-beta.4)
 - Nuevo: **Detector rápido** (activado por defecto). Busca las palabras de la lista en trozos cortos (1,2 s, cada 0,3 s) sin esperar a que acabes la frase: reacciona en unos 0,3 s en vez de 1,3 s.
 - Retardo por defecto otra vez a 1.500 ms (audio y vídeo). Probado con 3.739 audios de muchas voces (audiolibros de 68 lectores, acentos de Argentina, Chile, Colombia, Puerto Rico y Venezuela, voces de España y México, con música y ruido): con 1,5 s tapa a tiempo el 88 % de las palabras, más que la beta 3 con 3 s (81 %), y pita sin motivo la mitad.

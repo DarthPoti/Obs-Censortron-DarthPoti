@@ -16,9 +16,14 @@ Autor: DarthPoti · Versión 0.1.0-beta.1
 ### macOS
 
 1. Cierra OBS. Descarga `Censortron-X.Y.Z-macos.zip` y descomprímelo.
-2. Haz doble clic en `instalar.command`. Si macOS no lo deja abrir: clic derecho → Abrir → Abrir.
-3. El plugin queda en `~/Library/Application Support/obs-studio/plugins/censortron.plugin`.
-4. Como aún no está firmado por Apple, si OBS no lo carga, abre Terminal y ejecuta:
+2. Haz doble clic en `instalar.command`.
+3. **Si macOS dice que no se puede abrir y ofrece «Trasladar a la papelera»** (pasa porque el plugin aún no está firmado con un certificado de pago de Apple; no es un virus):
+   1. Pulsa **Hecho** (no lo mandes a la papelera).
+   2. Abre **Ajustes del Sistema › Privacidad y seguridad**, baja hasta el final y pulsa **Abrir igualmente** junto al aviso de `instalar.command`. Pon tu contraseña.
+   3. Vuelve a hacer doble clic en `instalar.command` y pulsa **Abrir**.
+   - Si no aparece «Abrir igualmente»: abre **Terminal**, escribe `xattr -dr com.apple.quarantine ` (con un espacio al final), arrastra la carpeta descomprimida de Censortron a la ventana, pulsa Intro y vuelve a abrir `instalar.command`.
+   - En macOS 14 o anterior también vale: clic derecho en `instalar.command` → **Abrir** → **Abrir**.
+4. El plugin queda en `~/Library/Application Support/obs-studio/plugins/censortron.plugin`. Si OBS no lo carga, abre Terminal y ejecuta:
    `xattr -r -d com.apple.quarantine ~/Library/Application\ Support/obs-studio/plugins/censortron.plugin`
 
 ### Linux

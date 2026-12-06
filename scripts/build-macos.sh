@@ -71,5 +71,25 @@ xattr -r -d com.apple.quarantine "$DEST/censortron.plugin" 2>/dev/null || true
 echo "Censortron instalado. Abre OBS y añade el filtro."
 SH
 chmod +x "$OUT/$NAME/instalar.command"
+cat > "$OUT/$NAME/LEEME-PRIMERO.txt" <<'TXT'
+Censortron by DarthPoti - instalacion en Mac
+
+1. Cierra OBS.
+2. Haz doble clic en instalar.command.
+
+Si macOS dice que no se puede abrir y ofrece "Trasladar a la papelera":
+(pasa porque el plugin aun no esta firmado con un certificado de pago de Apple)
+  a. Pulsa "Hecho" (no lo mandes a la papelera).
+  b. Abre Ajustes del Sistema > Privacidad y seguridad, baja hasta el final
+     y pulsa "Abrir igualmente" junto al aviso de instalar.command.
+  c. Vuelve a hacer doble clic en instalar.command y pulsa "Abrir".
+
+Si no aparece "Abrir igualmente":
+  abre Terminal, escribe   xattr -dr com.apple.quarantine   (con un espacio
+  al final), arrastra esta carpeta a la ventana, pulsa Intro y vuelve a abrir
+  instalar.command.
+
+Guia completa: GUIA-INSTALACION.md
+TXT
 (cd "$OUT" && ditto -c -k --keepParent "$NAME" "$NAME.zip")
 echo "Listo: $OUT/$NAME.zip"
