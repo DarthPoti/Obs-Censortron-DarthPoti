@@ -4,3 +4,4 @@ build/
 *.exe
 *.zip
 censortron/
+__pycache__/

@@ -1,0 +1,727 @@
+{
+ "modo": "ventanas",
+ "sensibilidad": 2,
+ "cpu": 0.3721328551075406,
+ "grupos": {
+  "fondo-musica-10dB-limpia|limpia": {
+   "clips": 107,
+   "horas": 0.23204428819444445,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 4.3095221510560835,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "fondo-musica-10dB-neuronal|envocab": {
+   "clips": 50,
+   "horas": 0.0421582638888889,
+   "esperadas": 57,
+   "tapadas_pct": 70.17543859649123,
+   "a_tiempo_pct": {
+    "1500": 64.91228070175438,
+    "2000": 70.17543859649123,
+    "2500": 70.17543859649123,
+    "3000": 70.17543859649123
+   },
+   "sin_motivo": 0,
+   "sin_motivo_por_hora": 0.0,
+   "reaccion_p50": 0.42658688949997664,
+   "reaccion_p90": 0.773197823000155
+  },
+  "fondo-musica-10dB-neuronal|fueravocab": {
+   "clips": 30,
+   "horas": 0.028031249999999997,
+   "esperadas": 31,
+   "tapadas_pct": 6.451612903225806,
+   "a_tiempo_pct": {
+    "1500": 6.451612903225806,
+    "2000": 6.451612903225806,
+    "2500": 6.451612903225806,
+    "3000": 6.451612903225806
+   },
+   "sin_motivo": 5,
+   "sin_motivo_por_hora": 178.37235228539578,
+   "reaccion_p50": 0.4551078534997577,
+   "reaccion_p90": 0.537639363999733
+  },
+  "fondo-musica-10dB-neuronal|limpia": {
+   "clips": 27,
+   "horas": 0.021982968749999998,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 0,
+   "sin_motivo_por_hora": 0.0,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "fondo-musica-10dB-real|envocab": {
+   "clips": 87,
+   "horas": 0.37592078125,
+   "esperadas": 91,
+   "tapadas_pct": 75.82417582417582,
+   "a_tiempo_pct": {
+    "1500": 75.82417582417582,
+    "2000": 75.82417582417582,
+    "2500": 75.82417582417582,
+    "3000": 75.82417582417582
+   },
+   "sin_motivo": 5,
+   "sin_motivo_por_hora": 13.30067463515626,
+   "reaccion_p50": 0.3336572699999927,
+   "reaccion_p90": 0.48464769799973517
+  },
+  "fondo-musica-10dB-real|fueravocab": {
+   "clips": 8,
+   "horas": 0.03227777777777778,
+   "esperadas": 8,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 0,
+   "sin_motivo_por_hora": 0.0,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "fondo-musica-5dB-limpia|limpia": {
+   "clips": 103,
+   "horas": 0.23661975694444443,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 0,
+   "sin_motivo_por_hora": 0.0,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "fondo-musica-5dB-neuronal|envocab": {
+   "clips": 35,
+   "horas": 0.028950798611111106,
+   "esperadas": 42,
+   "tapadas_pct": 57.142857142857146,
+   "a_tiempo_pct": {
+    "1500": 52.38095238095238,
+    "2000": 57.142857142857146,
+    "2500": 57.142857142857146,
+    "3000": 57.142857142857146
+   },
+   "sin_motivo": 2,
+   "sin_motivo_por_hora": 69.08272296268935,
+   "reaccion_p50": 0.5113015785000605,
+   "reaccion_p90": 0.8477892379999139
+  },
+  "fondo-musica-5dB-neuronal|fueravocab": {
+   "clips": 42,
+   "horas": 0.03955524305555556,
+   "esperadas": 44,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 6,
+   "sin_motivo_por_hora": 151.6865916251094,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "fondo-musica-5dB-neuronal|limpia": {
+   "clips": 28,
+   "horas": 0.024219739583333337,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 0,
+   "sin_motivo_por_hora": 0.0,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "fondo-musica-5dB-real|envocab": {
+   "clips": 57,
+   "horas": 0.2415027777777778,
+   "esperadas": 58,
+   "tapadas_pct": 68.96551724137932,
+   "a_tiempo_pct": {
+    "1500": 68.96551724137932,
+    "2000": 68.96551724137932,
+    "2500": 68.96551724137932,
+    "3000": 68.96551724137932
+   },
+   "sin_motivo": 6,
+   "sin_motivo_por_hora": 24.844434731599588,
+   "reaccion_p50": 0.31739309549988715,
+   "reaccion_p90": 0.4617456100001949
+  },
+  "fondo-musica-5dB-real|fueravocab": {
+   "clips": 3,
+   "horas": 0.00958888888888889,
+   "esperadas": 3,
+   "tapadas_pct": 33.333333333333336,
+   "a_tiempo_pct": {
+    "1500": 33.333333333333336,
+    "2000": 33.333333333333336,
+    "2500": 33.333333333333336,
+    "3000": 33.333333333333336
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 104.28736964078794,
+   "reaccion_p50": 0.15381816000027015,
+   "reaccion_p90": 0.15381816000027015
+  },
+  "fondo-ruido-10dB-limpia|limpia": {
+   "clips": 44,
+   "horas": 0.08418550347222223,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 11.878529660750429,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "fondo-ruido-10dB-neuronal|envocab": {
+   "clips": 22,
+   "horas": 0.017114079861111107,
+   "esperadas": 28,
+   "tapadas_pct": 57.142857142857146,
+   "a_tiempo_pct": {
+    "1500": 50.0,
+    "2000": 57.142857142857146,
+    "2500": 57.142857142857146,
+    "3000": 57.142857142857146
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 58.431420684925826,
+   "reaccion_p50": 0.7093460189999494,
+   "reaccion_p90": 0.9338177990000621
+  },
+  "fondo-ruido-10dB-neuronal|fueravocab": {
+   "clips": 21,
+   "horas": 0.017745468749999996,
+   "esperadas": 22,
+   "tapadas_pct": 4.545454545454546,
+   "a_tiempo_pct": {
+    "1500": 4.545454545454546,
+    "2000": 4.545454545454546,
+    "2500": 4.545454545454546,
+    "3000": 4.545454545454546
+   },
+   "sin_motivo": 3,
+   "sin_motivo_por_hora": 169.05724172544052,
+   "reaccion_p50": 0.60356857799974,
+   "reaccion_p90": 0.60356857799974
+  },
+  "fondo-ruido-10dB-neuronal|limpia": {
+   "clips": 11,
+   "horas": 0.012581024305555556,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 79.48478404563751,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "fondo-ruido-10dB-real|envocab": {
+   "clips": 34,
+   "horas": 0.14926388888888886,
+   "esperadas": 35,
+   "tapadas_pct": 65.71428571428571,
+   "a_tiempo_pct": {
+    "1500": 65.71428571428571,
+    "2000": 65.71428571428571,
+    "2500": 65.71428571428571,
+    "3000": 65.71428571428571
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 6.69954405880711,
+   "reaccion_p50": 0.36776253799966696,
+   "reaccion_p90": 0.5426457179999478
+  },
+  "fondo-ruido-5dB-limpia|limpia": {
+   "clips": 46,
+   "horas": 0.09602951388888889,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 10.413465189015241,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "fondo-ruido-5dB-neuronal|envocab": {
+   "clips": 19,
+   "horas": 0.020189600694444445,
+   "esperadas": 19,
+   "tapadas_pct": 57.89473684210526,
+   "a_tiempo_pct": {
+    "1500": 52.63157894736842,
+    "2000": 57.89473684210526,
+    "2500": 57.89473684210526,
+    "3000": 57.89473684210526
+   },
+   "sin_motivo": 3,
+   "sin_motivo_por_hora": 148.59134885344747,
+   "reaccion_p50": 0.5128574590000059,
+   "reaccion_p90": 0.7959207469998364
+  },
+  "fondo-ruido-5dB-neuronal|fueravocab": {
+   "clips": 21,
+   "horas": 0.021518107638888888,
+   "esperadas": 21,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 3,
+   "sin_motivo_por_hora": 139.4174641350994,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "fondo-ruido-5dB-neuronal|limpia": {
+   "clips": 14,
+   "horas": 0.011141163194444444,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 89.75723472919339,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "fondo-ruido-5dB-real|envocab": {
+   "clips": 50,
+   "horas": 0.2032679513888889,
+   "esperadas": 50,
+   "tapadas_pct": 72.0,
+   "a_tiempo_pct": {
+    "1500": 70.0,
+    "2000": 72.0,
+    "2500": 72.0,
+    "3000": 72.0
+   },
+   "sin_motivo": 3,
+   "sin_motivo_por_hora": 14.758844075033005,
+   "reaccion_p50": 0.3403180884998076,
+   "reaccion_p90": 0.5379126059997787
+  },
+  "fondo-ruido-5dB-real|fueravocab": {
+   "clips": 1,
+   "horas": 0.004977777777777778,
+   "esperadas": 1,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 0,
+   "sin_motivo_por_hora": 0.0,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "limpia-argentinian": {
+   "clips": 320,
+   "horas": 0.4398458680555555,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 2.2735236877880443,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "limpia-audiolibros": {
+   "clips": 400,
+   "horas": 1.655241736111111,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 15,
+   "sin_motivo_por_hora": 9.062120458152283,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "limpia-chilean": {
+   "clips": 320,
+   "horas": 0.5053391493055555,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 1.9788690454207136,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "limpia-colombian": {
+   "clips": 320,
+   "horas": 0.49844145833333325,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 3,
+   "sin_motivo_por_hora": 6.018760979536632,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "limpia-puertorican": {
+   "clips": 160,
+   "horas": 0.26213930555555554,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 3.8147655800059663,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "limpia-venezuelan": {
+   "clips": 160,
+   "horas": 0.21831673611111108,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 4.580500871408482,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "neuronal-ar|envocab": {
+   "clips": 16,
+   "horas": 0.008478663194444444,
+   "esperadas": 19,
+   "tapadas_pct": 42.10526315789474,
+   "a_tiempo_pct": {
+    "1500": 42.10526315789474,
+    "2000": 42.10526315789474,
+    "2500": 42.10526315789474,
+    "3000": 42.10526315789474
+   },
+   "sin_motivo": 0,
+   "sin_motivo_por_hora": 0.0,
+   "reaccion_p50": 0.5361079060000884,
+   "reaccion_p90": 0.9672596750002412
+  },
+  "neuronal-ar|fueravocab": {
+   "clips": 14,
+   "horas": 0.008065833333333333,
+   "esperadas": 14,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 3,
+   "sin_motivo_por_hora": 371.93924992251266,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "neuronal-ar|limpia": {
+   "clips": 10,
+   "horas": 0.005959843750000001,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 0,
+   "sin_motivo_por_hora": 0.0,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "neuronal-es|envocab": {
+   "clips": 75,
+   "horas": 0.07188925347222223,
+   "esperadas": 83,
+   "tapadas_pct": 78.3132530120482,
+   "a_tiempo_pct": {
+    "1500": 74.6987951807229,
+    "2000": 78.3132530120482,
+    "2500": 78.3132530120482,
+    "3000": 78.3132530120482
+   },
+   "sin_motivo": 7,
+   "sin_motivo_por_hora": 97.37199458754675,
+   "reaccion_p50": 0.47252641000007234,
+   "reaccion_p90": 0.792748771999959
+  },
+  "neuronal-es|fueravocab": {
+   "clips": 75,
+   "horas": 0.07846661458333332,
+   "esperadas": 79,
+   "tapadas_pct": 5.063291139240507,
+   "a_tiempo_pct": {
+    "1500": 5.063291139240507,
+    "2000": 5.063291139240507,
+    "2500": 5.063291139240507,
+    "3000": 5.063291139240507
+   },
+   "sin_motivo": 14,
+   "sin_motivo_por_hora": 178.41982955861673,
+   "reaccion_p50": 0.43793037600015616,
+   "reaccion_p90": 0.6323520399998777
+  },
+  "neuronal-es|limpia": {
+   "clips": 50,
+   "horas": 0.04923310763888888,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 20.311535224116284,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "neuronal-mx|envocab": {
+   "clips": 35,
+   "horas": 0.028044826388888888,
+   "esperadas": 44,
+   "tapadas_pct": 81.81818181818181,
+   "a_tiempo_pct": {
+    "1500": 79.54545454545455,
+    "2000": 81.81818181818181,
+    "2500": 81.81818181818181,
+    "3000": 81.81818181818181
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 35.65720058784857,
+   "reaccion_p50": 0.43764736800016174,
+   "reaccion_p90": 0.7803127580001273
+  },
+  "neuronal-mx|fueravocab": {
+   "clips": 25,
+   "horas": 0.020317621527777777,
+   "esperadas": 25,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 7,
+   "sin_motivo_por_hora": 344.5285163142627,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "neuronal-mx|limpia": {
+   "clips": 20,
+   "horas": 0.014731944444444445,
+   "esperadas": 0,
+   "tapadas_pct": 0.0,
+   "a_tiempo_pct": {
+    "1500": 0.0,
+    "2000": 0.0,
+    "2500": 0.0,
+    "3000": 0.0
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 67.87970208352974,
+   "reaccion_p50": NaN,
+   "reaccion_p90": NaN
+  },
+  "real-acento-argentinian|envocab": {
+   "clips": 10,
+   "horas": 0.014862239583333332,
+   "esperadas": 10,
+   "tapadas_pct": 60.0,
+   "a_tiempo_pct": {
+    "1500": 60.0,
+    "2000": 60.0,
+    "2500": 60.0,
+    "3000": 60.0
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 67.28461039757495,
+   "reaccion_p50": 0.3516018339999709,
+   "reaccion_p90": 0.6946905089999471
+  },
+  "real-acento-chilean|envocab": {
+   "clips": 5,
+   "horas": 0.00872296875,
+   "esperadas": 5,
+   "tapadas_pct": 100.0,
+   "a_tiempo_pct": {
+    "1500": 100.0,
+    "2000": 100.0,
+    "2500": 100.0,
+    "3000": 100.0
+   },
+   "sin_motivo": 1,
+   "sin_motivo_por_hora": 114.63986959714832,
+   "reaccion_p50": 0.3181310880001629,
+   "reaccion_p90": 0.6964028480000524
+  },
+  "real-acento-colombian|envocab": {
+   "clips": 2,
+   "horas": 0.0030577777777777773,
+   "esperadas": 2,
+   "tapadas_pct": 100.0,
+   "a_tiempo_pct": {
+    "1500": 100.0,
+    "2000": 100.0,
+    "2500": 100.0,
+    "3000": 100.0
+   },
+   "sin_motivo": 0,
+   "sin_motivo_por_hora": 0.0,
+   "reaccion_p50": 0.7364841810000011,
+   "reaccion_p90": 0.7763489830000259
+  },
+  "real-acento-puertorican|envocab": {
+   "clips": 1,
+   "horas": 0.0009718576388888889,
+   "esperadas": 1,
+   "tapadas_pct": 100.0,
+   "a_tiempo_pct": {
+    "1500": 100.0,
+    "2000": 100.0,
+    "2500": 100.0,
+    "3000": 100.0
+   },
+   "sin_motivo": 0,
+   "sin_motivo_por_hora": 0.0,
+   "reaccion_p50": 0.3469358779999485,
+   "reaccion_p90": 0.3469358779999485
+  },
+  "real-acento-venezuelan|envocab": {
+   "clips": 4,
+   "horas": 0.005813368055555556,
+   "esperadas": 4,
+   "tapadas_pct": 75.0,
+   "a_tiempo_pct": {
+    "1500": 75.0,
+    "2000": 75.0,
+    "2500": 75.0,
+    "3000": 75.0
+   },
+   "sin_motivo": 0,
+   "sin_motivo_por_hora": 0.0,
+   "reaccion_p50": 0.7335279080000783,
+   "reaccion_p90": 1.055621513999876
+  },
+  "real-audiolibros|envocab": {
+   "clips": 824,
+   "horas": 3.5327641493055544,
+   "esperadas": 855,
+   "tapadas_pct": 88.53801169590643,
+   "a_tiempo_pct": {
+    "1500": 88.53801169590643,
+    "2000": 88.53801169590643,
+    "2500": 88.53801169590643,
+    "3000": 88.53801169590643
+   },
+   "sin_motivo": 52,
+   "sin_motivo_por_hora": 14.719352269871113,
+   "reaccion_p50": 0.2852711549999958,
+   "reaccion_p90": 0.4385471129998475
+  },
+  "real-audiolibros|fueravocab": {
+   "clips": 33,
+   "horas": 0.13358055555555556,
+   "esperadas": 33,
+   "tapadas_pct": 27.272727272727273,
+   "a_tiempo_pct": {
+    "1500": 27.272727272727273,
+    "2000": 27.272727272727273,
+    "2500": 27.272727272727273,
+    "3000": 27.272727272727273
+   },
+   "sin_motivo": 2,
+   "sin_motivo_por_hora": 14.972238973569839,
+   "reaccion_p50": 0.2593222260000161,
+   "reaccion_p90": 0.3893976910000436
+  }
+ }
+}

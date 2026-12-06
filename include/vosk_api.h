@@ -21,6 +21,7 @@ int vosk_recognizer_accept_waveform_s(VoskRecognizer *recognizer, const short *d
 const char *vosk_recognizer_result(VoskRecognizer *recognizer);
 const char *vosk_recognizer_partial_result(VoskRecognizer *recognizer);
 const char *vosk_recognizer_final_result(VoskRecognizer *recognizer);
+void vosk_recognizer_reset(VoskRecognizer *recognizer);
 void vosk_set_log_level(int log_level);
 #ifdef __cplusplus
 }

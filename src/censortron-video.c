@@ -335,7 +335,7 @@ static void rv_update(void *data, obs_data_t *settings)
 
 static void rv_defaults(obs_data_t *s)
 {
-	obs_data_set_default_int(s, S_DELAY, 3000);
+	obs_data_set_default_int(s, S_DELAY, 1500);
 	obs_data_set_default_int(s, S_MODE, MODO_EQUILIBRADO);
 }
 
