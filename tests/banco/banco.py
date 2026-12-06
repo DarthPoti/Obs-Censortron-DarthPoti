@@ -7,28 +7,14 @@
 #
 # Uso: banco.py --vosk libvosk.so --modelo carpeta --manifiesto lista.tsv
 #        [--sens 2] [--retardos 1500,2000,2500,3000] [--salida informe.json]
+#        [--modo actual|ventanas|mixto] [--ventana 1.2] [--salto 0.3] [--conf 0.6]
 # El manifiesto es un TSV: ruta_al_audio <TAB> texto <TAB> grupo (opcional)
 import argparse, ctypes, json, os, re, statistics, subprocess, sys, time, wave
 import numpy as np
 from censura import Comparador, RAIZ
+import detectores
 
-V = ctypes.c_void_p
-CHUNK = 1600  # 100 ms a 16 kHz, igual que el filtro
-PRE, POST = 0.08, 0.06
-
-
-def cargar_vosk(ruta):
-    lib = ctypes.CDLL(ruta)
-    lib.vosk_model_new.restype = V; lib.vosk_model_new.argtypes = [ctypes.c_char_p]
-    lib.vosk_recognizer_new.restype = V; lib.vosk_recognizer_new.argtypes = [V, ctypes.c_float]
-    lib.vosk_recognizer_set_words.argtypes = [V, ctypes.c_int]
-    lib.vosk_recognizer_set_partial_words.argtypes = [V, ctypes.c_int]
-    lib.vosk_recognizer_accept_waveform_s.argtypes = [V, ctypes.POINTER(ctypes.c_short), ctypes.c_int]
-    lib.vosk_recognizer_free.argtypes = [V]
-    for f in ["vosk_recognizer_result", "vosk_recognizer_final_result", "vosk_recognizer_partial_result"]:
-        getattr(lib, f).restype = ctypes.c_char_p; getattr(lib, f).argtypes = [V]
-    lib.vosk_set_log_level(-1)
-    return lib
+PRE = 0.08
 
 
 def leer_audio(ruta):
@@ -36,57 +22,6 @@ def leer_audio(ruta):
     out = subprocess.run(["ffmpeg", "-v", "error", "-i", ruta, "-ac", "1", "-ar", "16000",
                           "-f", "s16le", "-"], capture_output=True, check=True).stdout
     return np.frombuffer(out, dtype=np.int16)
-
-
-def detectar(lib, modelo, comp, audio, sens):
-    """Simula el hilo del filtro. Devuelve detecciones con el momento (s de
-    audio) en que el filtro ya sabria que hay que tapar, contando el tiempo
-    de calculo como si fuera en directo."""
-    rec = lib.vosk_recognizer_new(modelo, 16000.0)
-    lib.vosk_recognizer_set_words(rec, 1)
-    lib.vosk_recognizer_set_partial_words(rec, 1)
-    dets = {}  # (entrada, inicio redondeado) -> datos
-    reloj = 0.0  # cuando termina de procesar el trozo actual (s de directo)
-    cpu = 0.0
-    n = len(audio)
-    pad = np.zeros(16000 * 2, dtype=np.int16)  # 2 s de silencio al final
-    datos = np.concatenate([audio, pad])
-
-    def anotar(js, final, ahora):
-        o = json.loads(js)
-        arr = o.get("result" if final else "partial_result", [])
-        pal = [(w["word"], w["start"], w["end"]) for w in arr if w.get("word")]
-        for a, b, ent in comp.buscar(pal, sens if final else 1):
-            s, e = pal[a][1], pal[b][2]
-            k = (ent, round(s, 1))
-            d = dets.get(k)
-            if d is None:
-                # puede ser la misma palabra con inicio algo distinto
-                for (ke, ks), dd in dets.items():
-                    if ke == ent and abs(ks - s) < 0.35:
-                        d = dd; break
-            if d is None:
-                dets[k] = {"entrada": ent, "inicio": s, "fin": e, "aviso": ahora, "final": final}
-            else:
-                d["final"] = d["final"] or final
-                d["inicio"], d["fin"] = s, e
-
-    for i in range(0, len(datos), CHUNK):
-        trozo = datos[i:i + CHUNK]
-        llegada = (i + len(trozo)) / 16000.0
-        t0 = time.perf_counter()
-        ptr = trozo.ctypes.data_as(ctypes.POINTER(ctypes.c_short))
-        if lib.vosk_recognizer_accept_waveform_s(rec, ptr, len(trozo)) == 1:
-            js, fin = lib.vosk_recognizer_result(rec), True
-        else:
-            js, fin = lib.vosk_recognizer_partial_result(rec), False
-        dt = time.perf_counter() - t0
-        cpu += dt
-        reloj = max(reloj, llegada) + dt
-        anotar(js, fin, reloj)
-    anotar(lib.vosk_recognizer_final_result(rec), True, reloj)
-    lib.vosk_recognizer_free(rec)
-    return [d for d in dets.values() if d["final"]], cpu, n / 16000.0
 
 
 def esperadas(comp, texto):
@@ -105,12 +40,26 @@ def main():
     ap.add_argument("--retardos", default="1500,2000,2500,3000")
     ap.add_argument("--salida")
     ap.add_argument("--max", type=int, default=0)
+    ap.add_argument("--modo", default="actual", choices=["actual", "ventanas", "mixto"])
+    ap.add_argument("--ventana", type=float, default=1.2)
+    ap.add_argument("--salto", type=float, default=0.3)
+    ap.add_argument("--conf", type=float, default=0.6)
+    ap.add_argument("--repeticiones", type=int, default=1)
+    ap.add_argument("--sens-ventanas", type=int, default=1)
+    ap.add_argument("--frecuentes", help="lista de frecuencias (palabra cuenta por linea)")
+    ap.add_argument("--n-frecuentes", type=int, default=0)
+    ap.add_argument("--sin-gramatica", action="store_true", help="ventanas con el modelo completo")
+    ap.add_argument("--agrupar", type=int, default=0,
+                    help="usar solo las N primeras partes del grupo (separadas por -)")
     a = ap.parse_args()
 
     tmp = os.environ.get("TMPDIR", "/tmp")
     comp = Comparador(a.lista, a.blanca, tmp)
-    lib = cargar_vosk(a.vosk)
+    lib = detectores.cargar_vosk(a.vosk)
     modelo = lib.vosk_model_new(a.modelo.encode())
+    grm = None
+    if a.modo != "actual" and not a.sin_gramatica:
+        grm = detectores.gramatica(lib, modelo, a.lista, a.blanca, a.frecuentes, a.n_frecuentes)
     retardos = [int(x) for x in a.retardos.split(",")]
 
     filas = [l.rstrip("\n").split("\t") for l in open(a.manifiesto, encoding="utf-8") if l.strip()]
@@ -122,10 +71,14 @@ def main():
     for n, f in enumerate(filas):
         ruta, texto = f[0], f[1]
         grupo = f[2] if len(f) > 2 else "general"
+        if a.agrupar:
+            grupo = "-".join(grupo.split("-")[:a.agrupar])
         if not os.path.isabs(ruta):
             ruta = os.path.join(base, ruta)
         audio = leer_audio(ruta)
-        dets, cpu, dur = detectar(lib, modelo, comp, audio, a.sens)
+        dets, cpu, dur = detectores.detectar(lib, modelo, comp, audio, a.sens, a.modo, grm,
+                                             a.ventana, a.salto, a.conf, a.repeticiones,
+                                             a.sens_ventanas)
         total_cpu += cpu; total_audio += dur
         esp = esperadas(comp, texto)
         g = grupos.setdefault(grupo, {"clips": 0, "segundos": 0.0, "esperadas": 0, "tapadas": 0,
@@ -147,22 +100,24 @@ def main():
         if (n + 1) % 25 == 0:
             print(f"  {n + 1}/{len(filas)} audios", file=sys.stderr)
 
-    informe = {"sensibilidad": a.sens, "cpu_por_segundo_de_audio": total_cpu / max(total_audio, 1e-9),
+    informe = {"modo": a.modo, "sensibilidad": a.sens, "cpu_por_segundo_de_audio": total_cpu / max(total_audio, 1e-9),
                "grupos": {}}
-    print(f"\nSensibilidad {a.sens}. CPU: {100 * informe['cpu_por_segundo_de_audio']:.1f} % de un nucleo")
+    print(f"\nModo {a.modo}. Sensibilidad {a.sens}. CPU: {100 * informe['cpu_por_segundo_de_audio']:.1f} % de un nucleo")
     cab = "grupo".ljust(22) + " clips  esperadas  tapadas  " + "  ".join(f"a tiempo {r}" for r in retardos) + "  sin motivo/h  reaccion p50/p90"
     print(cab)
     for nombre, g in sorted(grupos.items()):
         e = max(g["esperadas"], 1)
         rx = sorted(g["reaccion"])
         p50 = statistics.median(rx) if rx else float("nan")
-        p90 = rx[int(0.9 * (len(rx) - 1))] if rx else float("nan")
+        p90 = rx[min(len(rx) - 1, int(np.ceil(0.9 * len(rx))) - 1)] if rx else float("nan")
         fph = g["sin_motivo"] / max(g["segundos"] / 3600, 1e-9)
         res = {"clips": g["clips"], "horas": g["segundos"] / 3600, "esperadas": g["esperadas"],
                "tapadas_pct": 100 * g["tapadas"] / e,
                "a_tiempo_pct": {r: 100 * v / e for r, v in g["a_tiempo"].items()},
                "sin_motivo": g["sin_motivo"], "sin_motivo_por_hora": fph,
-               "reaccion_p50": p50, "reaccion_p90": p90}
+               "reaccion_p50": p50, "reaccion_p90": p90,
+               "bruto": {"segundos": g["segundos"], "tapadas": g["tapadas"],
+                         "a_tiempo": g["a_tiempo"], "reaccion": g["reaccion"]}}
         informe["grupos"][nombre] = res
         print(nombre.ljust(22) + f" {g['clips']:5d}  {g['esperadas']:9d}  {res['tapadas_pct']:6.1f}%  " +
               "  ".join(f"{res['a_tiempo_pct'][r]:10.1f}%" for r in retardos) +

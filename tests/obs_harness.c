@@ -124,6 +124,8 @@ int main(int argc, char **argv)
 	obs_source_t *src = obs_source_create("prueba_tono", "tono", NULL, NULL);
 	obs_data_t *fs = obs_data_create();
 	obs_data_set_int(fs, "retardo_ms", getenv("DELAY") ? atoi(getenv("DELAY")) : 1500);
+	if (getenv("FAST"))
+		obs_data_set_bool(fs, "detector_rapido", atoi(getenv("FAST")) != 0);
 	if (getenv("SENS"))
 		obs_data_set_int(fs, "sensibilidad", atoi(getenv("SENS")));
 	if (getenv("OUT_WAV")) {
