@@ -153,9 +153,11 @@ jobs:
           path: dist
       - name: Huellas SHA-256
         run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - name: Descripcion (cabecera + novedades de esta version)
+        run: scripts/notas-release.sh "${GITHUB_REF_NAME#v}" > notas.md && cat notas.md
       - uses: softprops/action-gh-release@v2
         with:
           name: Censortron ${{ github.ref_name }}
-          body_path: CHANGELOG.md
+          body_path: notas.md
           prerelease: ${{ contains(github.ref_name, '-') }}
           files: dist/*

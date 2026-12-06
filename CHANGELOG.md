@@ -1,6 +1,10 @@
 # Historial de versiones
 
-## 1.0.1 (sin publicar)
+## Próxima versión (sin publicar)
+- La descripción de cada release en GitHub lleva siempre la imagen de cabecera de Censortron, solo las novedades de esa versión y cómo instalarla (antes se ponía el historial completo).
+- El aviso de actualización dentro de OBS muestra las novedades en texto limpio (sin la imagen ni marcas de formato).
+
+## 1.0.1 - 2026-12-06
 - Nuevo: la guía de instalación y uso se abre en una **ventana propia dentro de OBS**, con **imágenes** de cada paso y botones **Atrás**, **Siguiente** y **Cerrar** (también con las flechas del teclado). En español e inglés según el idioma de OBS.
 - Se abre sola al instalar y tras cada actualización (empezando por las novedades), y cuando quieras en **Herramientas › Guía de Censortron**.
 - Si la ventana no se pudiera cargar, se usan las ventanas del sistema de antes.

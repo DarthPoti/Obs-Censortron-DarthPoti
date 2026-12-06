@@ -278,6 +278,52 @@ struct release {
 	char sums_url[1024];
 };
 
+/* Deja las novedades de la release en texto llano para la ventana de aviso:
+ * sin imagen de cabecera ni HTML, sin marcas de Markdown, y solo hasta la
+ * seccion de instalacion. */
+static void clean_notes(char *dst, size_t size, const char *body)
+{
+	struct dstr out = {0};
+	const char *p = body ? body : "";
+	while (*p) {
+		const char *e = strchr(p, '\n');
+		size_t n = e ? (size_t)(e - p) : strlen(p);
+		struct dstr line = {0};
+		dstr_ncopy(&line, p, n);
+		dstr_replace(&line, "\r", "");
+		const char *t = line.array ? line.array : "";
+		while (*t == ' ')
+			t++;
+		bool stop = strncmp(t, "## Instal", 9) == 0;
+		bool skip = *t == '<' || strncmp(t, "![", 2) == 0 || strncmp(t, "# ", 2) == 0 ||
+			    strncmp(t, "## Novedades", 12) == 0;
+		if (stop) {
+			dstr_free(&line);
+			break;
+		}
+		if (!skip && (*t || (out.len && out.array[out.len - 1] != '\n'))) {
+			struct dstr l = {0};
+			dstr_copy(&l, t);
+			dstr_replace(&l, "**", "");
+			dstr_replace(&l, "`", "");
+			if (strncmp(l.array ? l.array : "", "## ", 3) == 0)
+				dstr_cat(&out, l.array + 3);
+			else if (l.array)
+				dstr_cat(&out, l.array);
+			dstr_cat(&out, "\n");
+			dstr_free(&l);
+		}
+		dstr_free(&line);
+		p = e ? e + 1 : p + n;
+	}
+	while (out.len && (out.array[out.len - 1] == '\n'))
+		dstr_resize(&out, out.len - 1);
+	snprintf(dst, size, "%s", out.array ? out.array : "");
+	if (out.len >= size - 1 && size > 5)
+		strcpy(dst + size - 5, "...");
+	dstr_free(&out);
+}
+
 static bool fetch_latest(struct release *rel)
 {
 	char *json = http_get(RELEASES_API, NULL);
@@ -293,10 +339,7 @@ static bool fetch_latest(struct release *rel)
 	memset(rel, 0, sizeof(*rel));
 	snprintf(rel->version, sizeof(rel->version), "%s",
 		 obs_data_get_string(d, "tag_name"));
-	snprintf(rel->notes, sizeof(rel->notes), "%s",
-		 obs_data_get_string(d, "body"));
-	if (strlen(rel->notes) >= sizeof(rel->notes) - 1)
-		strcpy(rel->notes + sizeof(rel->notes) - 5, "...");
+	clean_notes(rel->notes, sizeof(rel->notes), obs_data_get_string(d, "body"));
 	assets = obs_data_get_array(d, "assets");
 	for (size_t i = 0; assets && i < obs_data_array_count(assets); i++) {
 		obs_data_t *a = obs_data_array_item(assets, i);
