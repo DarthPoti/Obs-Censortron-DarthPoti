@@ -41,6 +41,8 @@ Autor: DarthPoti · Versión 0.1.0-beta.1
    - Si tu equipo va justo de CPU, desactiva el Detector rápido y sube el retardo a 3.000 ms.
 4. Repite en cada fuente que quieras limpiar (Discord, juego…). Cada una puede tener su propio sonido.
 
+> La primera vez que abras OBS tras instalar o actualizar, Censortron te enseña estos pasos en unas ventanas. Puedes volver a verlas en **Herramientas › Censortron: guía de instalación y uso**.
+
 ## 3. Sincronizar el vídeo (importante)
 
 El audio filtrado sale 1,5 s más tarde (3 s si desactivas el Detector rápido): es el tiempo que necesita el reconocedor para no dejar escapar palabras. Para que la imagen no vaya adelantada, **retrasa lo mismo las fuentes de vídeo**:

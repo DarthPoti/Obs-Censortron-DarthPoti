@@ -3,6 +3,6 @@
  * SPDX-License-Identifier: GPL-3.0-or-later */
 #pragma once
 #ifndef CENSORTRON_VERSION
-#define CENSORTRON_VERSION "0.1.0-beta.4"
+#define CENSORTRON_VERSION "0.1.0-beta.5"
 #endif
 #define CENSORTRON_REPO "DarthPoti/Obs-Censortron-DarthPoti"
