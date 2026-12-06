@@ -1,0 +1,351 @@
+# Lista de palabras a censurar — V1.0 (borrador para revisar)
+# Censortron by DarthPoti — Autor: DarthPoti
+# Español de España y latinoamericano.
+# Formato: una palabra o frase por línea. Las líneas que empiezan por # se ignoran.
+# El plugin compara sin mayúsculas ni tildes y solo palabras completas.
+# Un * al final es comodín: "jod*" tapa joder, jodido, jodiendo... (úsalo con cuidado).
+
+# ===== COMUNES (España y Latinoamérica) =====
+puta
+putas
+puto
+putos
+putita
+putito
+putada
+putadas
+putear
+puteada
+puteado
+putero
+putísimo
+hijo de puta
+hija de puta
+hijos de puta
+hijueputa
+hijoputa
+hdp
+la puta madre
+puta madre
+me cago en
+mierda
+mierdas
+mierdoso
+mierdero
+joder
+jodido
+jodida
+jodidos
+jodidas
+jodiendo
+jódete
+jodete
+coño
+coños
+cabrón
+cabrona
+cabrones
+cabronas
+cabronazo
+cabronada
+cojones
+cojón
+cojonudo
+huevón
+huevona
+huevones
+gilipollas
+gilipollez
+pendejo
+pendeja
+pendejos
+pendejas
+pendejada
+estúpido
+estúpida
+imbécil
+imbéciles
+idiota
+idiotas
+subnormal
+subnormales
+retrasado
+retrasada
+mongólico
+mongólica
+mongolo
+tarado
+tarada
+zorra
+zorras
+perra
+malparido
+malparida
+malnacido
+malnacida
+bastardo
+bastarda
+polla
+pollas
+pollón
+verga
+vergas
+vergazo
+pinga
+pija
+pito
+picha
+chocho
+concha tu madre
+culo
+culos
+culero
+culera
+ojete
+mamón
+mamona
+mamada
+mamadas
+chúpamela
+chupapollas
+chupavergas
+follar
+follando
+follada
+follado
+follador
+coger
+cogiendo
+cogida
+cachondo
+cachonda
+paja
+pajas
+pajero
+pajera
+pajillero
+tetas
+tetona
+teta
+nalgas
+puñeta
+puñetas
+cornudo
+cornuda
+mariconazo
+lameculos
+soplapollas
+mamahuevo
+mamaguevo
+cagar
+cagada
+cagado
+cagón
+cagona
+cagarla
+cágate
+desgraciado
+desgraciada
+infeliz de mierda
+me cago en tu madre
+me cago en dios
+la madre que te parió
+tu puta madre
+vete a la mierda
+vete al carajo
+carajo
+carajos
+caraja
+chinga
+chingar
+chingada
+chingado
+chingadera
+chingón
+chingona
+chinga tu madre
+no mames
+mamar
+pinche
+pinches
+ostia
+hostia
+hostias
+me cago en la hostia
+
+# ===== ESPAÑA =====
+gilipuertas
+capullo
+capulla
+capullos
+mamonazo
+cabronazos
+hostiazo
+joputa
+mecagüen
+cojonazos
+picha floja
+calientapollas
+tocapelotas
+tocahuevos
+comemierda
+comepollas
+mangina
+pringado
+pringada
+cenutrio
+mierdecilla
+follamigos
+guarra
+guarro
+furcia
+fulana
+ramera
+cerdo
+cerda
+pollaboba
+chupóptero
+lerdo
+lerda
+gañán
+
+# ===== MÉXICO =====
+wey pendejo
+joto
+jotos
+puñal
+puñetero
+verguero
+vergüenza de verga
+pinche puto
+pinche pendejo
+chingue su madre
+hijo de su puta madre
+hijo de la chingada
+valer verga
+vale verga
+me vale verga
+naco
+naca
+cabrón de mierda
+pendejazo
+pendejete
+mamerto
+güey de mierda
+
+# ===== ARGENTINA / URUGUAY =====
+boludo
+boluda
+boludos
+boludez
+pelotudo
+pelotuda
+pelotudos
+pelotudez
+forro
+forra
+forros
+la concha de tu madre
+la concha de la lora
+conchudo
+conchuda
+garca
+orto
+choto
+chota
+mogólico
+trolo
+trola
+puto de mierda
+la puta que te parió
+la reputa madre
+sorete
+sorete mal cagado
+chupame la pija
+
+# ===== CHILE =====
+weón
+weona
+weones
+aweonao
+aweonado
+culiao
+culiado
+culiá
+conchetumare
+conchesumare
+ctm
+chucha
+chucha de tu madre
+saco de wea
+maraco
+maraca
+huevá
+la wea
+
+# ===== COLOMBIA / VENEZUELA / CARIBE / PERÚ =====
+gonorrea
+marica
+maricón
+mariconada
+güevón
+guevón
+coñazo
+coño de tu madre
+mamagüevo
+carechimba
+chimba
+careverga
+pichurria
+cachón
+cojudo
+cojuda
+cojudez
+huevada
+conchatumadre
+csm
+mamita rica
+pingo
+mondá
+mondá pa ti
+come mondá
+
+# ===== INSULTOS DISCRIMINATORIOS =====
+# (racistas, homófobos, capacitistas; recomendable mantenerlos)
+maricones
+bollera
+tortillera
+travelo
+negrata
+sudaca
+sudacas
+panchito
+moro de mierda
+gitano de mierda
+retrasado mental
+subnormal de mierda
+indio de mierda
+mayate
+
+# ===== AMBIGUAS (desactivadas: quita el # para activarlas) =====
+# Pueden dar pitidos de más porque también son palabras normales.
+# concha
+# cabra
+# huevo
+# huevos
+# leche
+# pájaro
+# paloma
+# polvo
+# pajarito
+# chucha
+# mono
+# rata
+# zorro
+# madre
+# bicho
+# papaya
+# chocha
+# raja
+# pito
+# pendejo (en algunas zonas es suave)

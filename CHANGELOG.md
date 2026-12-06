@@ -1,6 +1,10 @@
 # Historial de versiones
 
-## Próxima versión (sin publicar)
+## Próxima versión (sin publicar) - 1.1.0
+- Menos pitidos sin motivo: el detector rápido ya no hace caso a los trozos de palabra que quedan cortados al principio de cada fragmento ("...culos" de "ridículos"). En las pruebas con muchas voces, los pitidos sin motivo en habla normal bajan a la mitad (de 7,8 a 3,9 por hora; con música de fondo, de 21,5 a 10,7).
+- Palabras partidas: si el reconocedor parte una palabra en dos ("re" + "pito", "hijo" + "puta"), Censortron las vuelve a juntar antes de comparar. No pita por el trozo y sí tapa la palabra entera cuando está en la lista.
+- Lista: 9 variantes nuevas (joer, hueón, gilipolla, hijoeputa, putamadre, cagüen, conchatumare, chingue, hostión). Probadas contra 12.000 palabras comunes sin ningún falso aviso.
+- Al actualizar, las palabras nuevas de la lista de serie se añaden a tu lista (al final, bajo «Nuevas en Censortron 1.1.0»). Las que tú hayas borrado o comentado con # no vuelven.
 - La descripción de cada release en GitHub lleva siempre la imagen de cabecera de Censortron, solo las novedades de esa versión y cómo instalarla (antes se ponía el historial completo).
 - El aviso de actualización dentro de OBS muestra las novedades en texto limpio (sin la imagen ni marcas de formato).
 

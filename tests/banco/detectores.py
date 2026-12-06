@@ -70,6 +70,25 @@ class Registro:
         self.dets.append({"entrada": ent, "inicio": s, "fin": e, "aviso": ahora, "origen": origen})
 
 
+def unir_partidas(pal, comp, en_vocab):
+    """Une dos palabras seguidas casi pegadas cuando juntas forman una palabra
+    de la lista ("hijo"+"puta") o una palabra normal que el modelo conoce
+    ("re"+"pito" = "repito", "re"+"coger" = "recoger"), para no pitar por el
+    trozo ni dejar escapar la palabra entera."""
+    out = []
+    i = 0
+    while i < len(pal):
+        if i + 1 < len(pal) and pal[i + 1][1] - pal[i][2] < 0.06:
+            j = pal[i][0] + pal[i + 1][0]
+            if comp.buscar([(j, 0, 0)], 1) or (en_vocab(j) and not comp.buscar([(pal[i][0], 0, 0)], 1)):
+                out.append((j, pal[i][1], pal[i + 1][2]))
+                i += 2
+                continue
+        out.append(pal[i])
+        i += 1
+    return out
+
+
 def _palabras(js, clave, desfase=0.0, conf_min=0.0):
     o = json.loads(js)
     out = []
@@ -80,7 +99,7 @@ def _palabras(js, clave, desfase=0.0, conf_min=0.0):
 
 
 def detectar(lib, modelo, comp, audio, sens, modo="actual", grm=None,
-             ventana=1.2, salto=0.3, conf=0.6, repeticiones=1, sens_ventanas=1):
+             ventana=1.2, salto=0.3, conf=0.6, repeticiones=1, sens_ventanas=1, corte_inicio=False, unir=False):
     """Simula el filtro en directo sobre un audio int16 de 16 kHz. Devuelve
     (detecciones, segundos_de_cpu, segundos_de_audio). 'aviso' es el momento
     (s) en que el filtro ya sabria que tiene que tapar, contando el calculo."""
@@ -107,7 +126,11 @@ def detectar(lib, modelo, comp, audio, sens, modo="actual", grm=None,
     cand = []
     servidas = 0  # vosk no reinicia los tiempos con reset: se descuentan
 
+    en_vocab = lambda w: lib.vosk_model_find_word(modelo, w.encode()) >= 0
+
     def buscar(pal, s, ahora, origen):
+        if unir:
+            pal = unir_partidas(pal, comp, en_vocab)
         for a, b, ent in comp.buscar(pal, s):
             reg.poner(ent, pal[a][1], pal[b][2], ahora, origen)
 
@@ -142,6 +165,12 @@ def detectar(lib, modelo, comp, audio, sens, modo="actual", grm=None,
             servidas += len(seg)
             # palabra cortada por el final de la ventana: se espera a la siguiente
             pal = [p for p in pal if p[2] < sig_ventana / 16000.0 - 0.05]
+            # palabra cortada por el principio ("...culos" de "ridiculos"): ya la
+            # vio entera una ventana anterior
+            if corte_inicio and a0 > 0:
+                pal = [p for p in pal if p[1] > a0 / 16000.0 + 0.05]
+            if unir:
+                pal = unir_partidas(pal, comp, en_vocab)
             # cuantas ventanas seguidas han oido la misma palabra
             for a, b, ent in comp.buscar(pal, sens_ventanas):
                 s0 = pal[a][1]
