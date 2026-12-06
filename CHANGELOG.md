@@ -1,6 +1,8 @@
 # Historial de versiones
 
 ## Sin publicar (0.1.0-beta.5)
+- Nuevo: sonidos graciosos de serie para tapar las palabras, **cuac de pato** y **pedo**, además del pitido, el silencio y el audio propio. Se eligen por fuente en «Sonido de censura».
+- Nuevo: botón **Escuchar sonido** en el filtro: reproduce el sonido elegido solo en tu equipo (no sale en el directo ni en la grabación).
 - Nuevo: guía de instalación y uso en ventanas emergentes la primera vez que se abre OBS tras instalar o actualizar Censortron (Windows, macOS y Linux). Se puede volver a ver en Herramientas › Censortron: guía de instalación y uso.
 - Tras una actualización, la guía empieza con las novedades de la versión.
 - Mac: la guía y un nuevo LEEME-PRIMERO.txt dentro del zip explican qué hacer si macOS no deja abrir `instalar.command` y ofrece mandarlo a la papelera.

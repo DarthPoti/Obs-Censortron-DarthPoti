@@ -23,7 +23,7 @@ Autor: **DarthPoti** · Versión: **0.1.0-beta.1** · Licencia: GPL-3.0-or-later
 ## Características
 
 - Filtro de audio para cualquier fuente: micrófono, Discord, juego, escritorio. Cada fuente con sus propios ajustes.
-- Sonido de censura por fuente: **pitido clásico** (tono y volumen ajustables), **audio .wav de tu PC** o silencio.
+- Sonido de censura por fuente: **pitido clásico** (tono y volumen ajustables), sonidos graciosos de serie (**cuac de pato** y **pedo**), **audio .wav de tu PC** o silencio. Botón **Escuchar sonido** para oírlo antes (solo en tu equipo).
 - Lista de palabras y **lista blanca** en archivos de texto, editables y que se recargan solas, incluso en directo.
 - Lista inicial de 307 palabras (español de España y latinoamericano). Comodín `*` y frases de varias palabras.
 - 3 niveles de sensibilidad.
