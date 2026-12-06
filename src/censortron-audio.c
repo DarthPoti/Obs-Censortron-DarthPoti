@@ -16,8 +16,13 @@
 #include <string.h>
 #ifdef _WIN32
 #include <windows.h>
+#include <mmsystem.h>
 #else
 #include <sys/stat.h>
+#include <sys/wait.h>
+#include <spawn.h>
+#include <stdlib.h>
+extern char **environ;
 #endif
 
 #include "core.h"
@@ -51,6 +56,27 @@ extern void censortron_add_info(obs_properties_t *props, const char *text);
 #define S_WHITE "lista_blanca"
 #define S_MODEL "modelo"
 #define S_FAST "detector_rapido"
+
+/* Sonidos graciosos de serie (data/sonidos). Los valores se guardan en la
+ * escena: no cambiarlos; para anadir uno, nuevo valor al final. */
+#define TAPADO_SERIE_BASE 100
+static const struct {
+	int id;
+	const char *file;
+	const char *text;
+} SONIDOS_SERIE[] = {
+	{TAPADO_SERIE_BASE + 0, "sonidos/cuac.wav", "Tapado.Cuac"},
+	{TAPADO_SERIE_BASE + 1, "sonidos/pedo.wav", "Tapado.Pedo"},
+};
+#define N_SONIDOS_SERIE (sizeof(SONIDOS_SERIE) / sizeof(SONIDOS_SERIE[0]))
+
+static const char *sonido_serie(int tapado)
+{
+	for (size_t i = 0; i < N_SONIDOS_SERIE; i++)
+		if (SONIDOS_SERIE[i].id == tapado)
+			return SONIDOS_SERIE[i].file;
+	return NULL;
+}
 
 struct censortron {
 	obs_source_t *ctx;
@@ -660,7 +686,17 @@ static void ct_update(void *data, obs_data_t *settings)
 
 	if (delay_ms < 0)
 		delay_ms = 0;
-	if (tapado == TAPADO_AUDIO && sound && *sound) {
+	if (sonido_serie(tapado)) {
+		char *path = obs_module_file(sonido_serie(tapado));
+		if (!path || !wav_load(path, ct->sample_rate, &snd, &snd_frames,
+				       &snd_ch))
+			blog(LOG_WARNING,
+			     "[Censortron] falta el sonido de serie '%s'; "
+			     "se usara el pitido",
+			     sonido_serie(tapado));
+		bfree(path);
+		tapado = TAPADO_AUDIO;
+	} else if (tapado == TAPADO_AUDIO && sound && *sound) {
 		if (!wav_load(sound, ct->sample_rate, &snd, &snd_frames, &snd_ch))
 			blog(LOG_WARNING,
 			     "[Censortron] no se pudo leer el audio '%s' (usa .wav); "
@@ -745,7 +781,120 @@ static bool tapado_changed(obs_properties_t *props, obs_property_t *p,
 				 t == TAPADO_AUDIO);
 	obs_property_set_visible(obs_properties_get(props, S_VOLUME),
 				 t != TAPADO_SILENCIO);
+	obs_property_set_visible(obs_properties_get(props, "escuchar"),
+				 t != TAPADO_SILENCIO);
 	return true;
+}
+
+/* ---------- escuchar el sonido elegido (solo en este equipo) ---------- */
+
+/* Pitido de prueba de 0,6 s en un .wav temporal, para poder oirlo con el
+ * mismo reproductor que los demas sonidos. */
+static char *write_test_beep(int hz)
+{
+	char *path = obs_module_config_path("prueba-pitido.wav");
+	char *dir = obs_module_config_path("");
+	const uint32_t rate = 44100, n = rate * 6 / 10;
+	FILE *f;
+	if (dir)
+		os_mkdirs(dir);
+	bfree(dir);
+	f = path ? os_fopen(path, "wb") : NULL;
+	if (!f) {
+		bfree(path);
+		return NULL;
+	}
+	uint8_t h[44] = {'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E',
+			 'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 1, 0};
+	uint32_t v;
+#define PUT32(o, x) (v = (x), h[o] = v & 255, h[o + 1] = (v >> 8) & 255, \
+		     h[o + 2] = (v >> 16) & 255, h[o + 3] = v >> 24)
+	PUT32(4, 36 + n * 2);
+	PUT32(24, rate);
+	PUT32(28, rate * 2);
+	h[32] = 2;
+	h[34] = 16;
+	memcpy(h + 36, "data", 4);
+	PUT32(40, n * 2);
+#undef PUT32
+	fwrite(h, 1, sizeof(h), f);
+	for (uint32_t i = 0; i < n; i++) {
+		double env = 1.0, fade = rate * 0.005;
+		if (i < fade)
+			env = i / fade;
+		else if (n - i < fade)
+			env = (n - i) / fade;
+		int16_t s = (int16_t)(env * 0.3 * 32767.0 *
+				      sin(2.0 * M_PI * hz * i / rate));
+		uint8_t b[2] = {(uint8_t)(s & 255), (uint8_t)((s >> 8) & 255)};
+		fwrite(b, 1, 2, f);
+	}
+	fclose(f);
+	return path;
+}
+
+#ifndef _WIN32
+static void *reap_child(void *arg)
+{
+	pid_t pid = (pid_t)(intptr_t)arg;
+	waitpid(pid, NULL, 0);
+	return NULL;
+}
+
+static bool spawn_player(const char *prog, const char *path)
+{
+	char *argv[] = {(char *)prog, (char *)path, NULL};
+	pid_t pid;
+	pthread_t t;
+	if (posix_spawnp(&pid, prog, NULL, NULL, argv, environ) != 0)
+		return false;
+	if (pthread_create(&t, NULL, reap_child, (void *)(intptr_t)pid) == 0)
+		pthread_detach(t);
+	return true;
+}
+#endif
+
+/* Reproduce un .wav por la salida de sonido del sistema, no por OBS: no
+ * llega al directo ni a la grabacion. */
+static void play_preview(const char *path)
+{
+	if (!path || !*path || !os_file_exists(path))
+		return;
+#ifdef _WIN32
+	wchar_t *w = NULL;
+	if (os_utf8_to_wcs_ptr(path, 0, &w) && w) {
+		PlaySoundW(w, NULL, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+		bfree(w);
+	}
+#elif defined(__APPLE__)
+	spawn_player("/usr/bin/afplay", path);
+#else
+	/* PulseAudio/PipeWire, PipeWire puro o ALSA, lo que haya */
+	if (!spawn_player("paplay", path) && !spawn_player("pw-play", path))
+		spawn_player("aplay", path);
+#endif
+}
+
+static bool listen_clicked(obs_properties_t *props, obs_property_t *p,
+			   void *data)
+{
+	struct censortron *ct = data;
+	obs_data_t *s = obs_source_get_settings(ct->ctx);
+	int t = (int)obs_data_get_int(s, S_TAPADO);
+	char *path = NULL;
+	UNUSED_PARAMETER(props);
+	UNUSED_PARAMETER(p);
+
+	if (sonido_serie(t))
+		path = obs_module_file(sonido_serie(t));
+	else if (t == TAPADO_AUDIO)
+		path = bstrdup(obs_data_get_string(s, S_SOUND));
+	else if (t == TAPADO_PITIDO)
+		path = write_test_beep((int)obs_data_get_int(s, S_TONE));
+	play_preview(path);
+	bfree(path);
+	obs_data_release(s);
+	return false;
 }
 
 static bool reload_clicked(obs_properties_t *props, obs_property_t *p,
@@ -793,6 +942,9 @@ static obs_properties_t *ct_properties(void *data)
 	obs_property_list_add_int(p, T_("Tapado.Pitido"), TAPADO_PITIDO);
 	obs_property_list_add_int(p, T_("Tapado.Audio"), TAPADO_AUDIO);
 	obs_property_list_add_int(p, T_("Tapado.Silencio"), TAPADO_SILENCIO);
+	for (size_t i = 0; i < N_SONIDOS_SERIE; i++)
+		obs_property_list_add_int(p, T_(SONIDOS_SERIE[i].text),
+					  SONIDOS_SERIE[i].id);
 	obs_property_set_modified_callback(p, tapado_changed);
 
 	p = obs_properties_add_int_slider(props, S_TONE, T_("Tono"), 300, 3000,
@@ -803,6 +955,9 @@ static obs_properties_t *ct_properties(void *data)
 	p = obs_properties_add_float_slider(props, S_VOLUME, T_("Volumen"),
 					    -40.0, 0.0, 0.5);
 	obs_property_float_set_suffix(p, " dB");
+	p = obs_properties_add_button(props, "escuchar", T_("Escuchar"),
+				      listen_clicked);
+	obs_property_set_long_description(p, T_("Escuchar.Ayuda"));
 
 	obs_properties_add_path(props, S_LIST, T_("ListaPalabras"),
 				OBS_PATH_FILE, T_("FiltroTxt"), NULL);
