@@ -35,6 +35,7 @@ clang -arch arm64 -arch x86_64 -mmacosx-version-min=11.0 -O2 -std=gnu11 \
 cp -r "$ROOT/data/." "$BUNDLE/Contents/Resources/"
 if [ -n "${MODEL_DIR:-}" ] && [ -d "$MODEL_DIR" ]; then
   cp -r "$MODEL_DIR" "$BUNDLE/Contents/Resources/modelo-es"
+  "$ROOT/scripts/ajustar-modelo.sh" "$BUNDLE/Contents/Resources/modelo-es"
 else
   echo "AVISO: sin modelo de voz; ver GUIA-INSTALACION.md"
 fi

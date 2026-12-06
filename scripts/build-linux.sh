@@ -25,6 +25,7 @@ cp "$VOSK_DIR/libvosk.so" "$PKG/censortron/bin/64bit/"
 cp -r "$ROOT/data/." "$PKG/censortron/data/"
 if [ -n "${MODEL_DIR:-}" ] && [ -d "$MODEL_DIR" ]; then
   cp -r "$MODEL_DIR" "$PKG/censortron/data/modelo-es"
+  "$ROOT/scripts/ajustar-modelo.sh" "$PKG/censortron/data/modelo-es"
 else
   echo "AVISO: sin modelo de voz; ver GUIA-INSTALACION.md"
 fi

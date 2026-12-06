@@ -611,7 +611,7 @@ static void ct_defaults(obs_data_t *s)
 	char *white = default_list_path("palabras_seguras.txt");
 	char *model = obs_module_file("modelo-es");
 
-	obs_data_set_default_int(s, S_DELAY, 1500);
+	obs_data_set_default_int(s, S_DELAY, 3000);
 	obs_data_set_default_int(s, S_SENS, SENS_MEDIA);
 	obs_data_set_default_int(s, S_PRE, 80);
 	obs_data_set_default_int(s, S_POST, 60);
@@ -661,7 +661,7 @@ static obs_properties_t *ct_properties(void *data)
 	censortron_add_info(props, T_("Info"));
 
 	p = obs_properties_add_int_slider(props, S_DELAY, T_("Retardo"), 500,
-					  3000, 50);
+					  5000, 50);
 	obs_property_int_set_suffix(p, " ms");
 	obs_property_set_long_description(p, T_("Retardo.Ayuda"));
 

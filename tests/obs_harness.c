@@ -31,6 +31,8 @@ static void log_handler(int lvl, const char *fmt, va_list args, void *p)
 
 static volatile long long first_nonzero_out = -1;
 static volatile long long out_frames = 0;
+static float *out_buf = NULL;
+static size_t out_cap = 0;
 static uint64_t start_ns;
 
 /* fuente de prueba: silencio y, a partir de 1 s, un tono */
@@ -92,6 +94,10 @@ static void capture_cb(void *param, obs_source_t *source,
 		if (first_nonzero_out < 0 && fabsf(p[i]) > 0.01f)
 			first_nonzero_out = out_frames + i;
 	}
+	if (out_buf) {
+		for (uint32_t i = 0; i < data->frames && (size_t)out_frames + i < out_cap; i++)
+			out_buf[out_frames + i] = p[i];
+	}
 	out_frames += data->frames;
 }
 
@@ -117,7 +123,13 @@ int main(int argc, char **argv)
 
 	obs_source_t *src = obs_source_create("prueba_tono", "tono", NULL, NULL);
 	obs_data_t *fs = obs_data_create();
-	obs_data_set_int(fs, "retardo_ms", 1500);
+	obs_data_set_int(fs, "retardo_ms", getenv("DELAY") ? atoi(getenv("DELAY")) : 1500);
+	if (getenv("SENS"))
+		obs_data_set_int(fs, "sensibilidad", atoi(getenv("SENS")));
+	if (getenv("OUT_WAV")) {
+		out_cap = (size_t)48000 * 120;
+		out_buf = bzalloc(out_cap * sizeof(float));
+	}
 	obs_data_set_string(fs, "modelo", e2e ? argv[3] : "/no/existe");
 	obs_source_t *filt = obs_source_create_private("censortron_audio_filter", "censura", fs);
 	if (!filt) { printf("no se pudo crear el filtro\n"); return 1; }
@@ -133,11 +145,23 @@ int main(int argc, char **argv)
 	obs_properties_destroy(props);
 
 	start_ns = os_gettime_ns();
-	os_sleep_ms(e2e ? (unsigned)(4000 + wav_frames / 48) : 4000);
+	os_sleep_ms((e2e ? (unsigned)(4000 + wav_frames / 48) : 4000) + (getenv("DELAY") ? atoi(getenv("DELAY")) : 0));
 	printf("muestras de salida: %lld, primer sonido en la muestra %lld\n", out_frames, first_nonzero_out);
 	double delay_ms = first_nonzero_out >= 0 ? (first_nonzero_out - 48000) / 48.0 : -1;
 	printf("retardo medido: %.1f ms (esperado 1500)\n", delay_ms);
 
+	if (out_buf && getenv("OUT_WAV")) {
+		FILE *f = fopen(getenv("OUT_WAV"), "wb");
+		uint32_t n = (uint32_t)(out_frames < (long long)out_cap ? out_frames : (long long)out_cap);
+		uint32_t v; uint16_t h;
+		fwrite("RIFF", 1, 4, f); v = 36 + n * 4; fwrite(&v, 4, 1, f);
+		fwrite("WAVEfmt ", 1, 8, f); v = 16; fwrite(&v, 4, 1, f);
+		h = 3; fwrite(&h, 2, 1, f); h = 1; fwrite(&h, 2, 1, f);
+		v = 48000; fwrite(&v, 4, 1, f); v = 48000 * 4; fwrite(&v, 4, 1, f);
+		h = 4; fwrite(&h, 2, 1, f); h = 32; fwrite(&h, 2, 1, f);
+		fwrite("data", 1, 4, f); v = n * 4; fwrite(&v, 4, 1, f);
+		fwrite(out_buf, 4, n, f); fclose(f);
+	}
 	obs_set_output_source(0, NULL);
 	obs_source_remove_audio_capture_callback(src, capture_cb, NULL);
 	obs_source_filter_remove(src, filt);
@@ -145,7 +169,8 @@ int main(int argc, char **argv)
 	obs_source_release(src);
 	obs_data_release(fs);
 	obs_shutdown();
-	bool ok = delay_ms > 1450 && delay_ms < 1600;
+	int want = getenv("DELAY") ? atoi(getenv("DELAY")) : 1500;
+	bool ok = delay_ms > want - 50 && delay_ms < want + 100;
 	if (e2e) {
 		printf("palabras censuradas: %d\n", censored_logs);
 		ok = ok && censored_logs >= 1;

@@ -32,25 +32,25 @@ Autor: DarthPoti · Versión 0.1.0-beta.1
 
 1. En OBS, clic derecho en tu micrófono (Mezclador de audio) → **Filtros**.
 2. **+** → **Censortron by DarthPoti**.
-3. Ajustes recomendados: Retardo 1.500 ms, Sensibilidad Media, Sonido de censura «Pitido clásico».
+3. Ajustes recomendados: Retardo 3.000 ms, Sensibilidad Media, Sonido de censura «Pitido clásico».
 4. Repite en cada fuente que quieras limpiar (Discord, juego…). Cada una puede tener su propio sonido.
 
 ## 3. Sincronizar el vídeo (importante)
 
-El audio filtrado sale 1,5 s más tarde. Para que la imagen no vaya adelantada, **retrasa lo mismo las fuentes de vídeo**:
+El audio filtrado sale 3 s más tarde (es el tiempo que necesita el reconocedor para no dejar escapar palabras). Para que la imagen no vaya adelantada, **retrasa lo mismo las fuentes de vídeo**:
 
 1. Clic derecho en la **cámara** → Filtros → **+** → **Censortron: retardo de vídeo by DarthPoti**.
-2. Pon el **mismo retardo** que en el filtro de audio (1.500 ms).
+2. Pon el **mismo retardo** que en el filtro de audio (3.000 ms).
 3. Haz lo mismo con la **captura de juego** si la usas.
 4. Si filtras el audio del juego o del escritorio, su vídeo también debe llevar el retardo.
 
-Modos de memoria (para 1,5 s):
+Modos de memoria (para 3 s):
 
 | Modo | Juego 1080p 60 fps | Cámara 720p 30 fps |
 | --- | --- | --- |
-| Calidad (conserva transparencias) | 746 MB de gráfica | 166 MB |
-| Equilibrado (recomendado) | 280 MB de gráfica | 62 MB |
-| Ahorro de gráfica | 0 MB de gráfica, 280 MB de RAM | 0 MB, 62 MB de RAM |
+| Calidad (conserva transparencias) | 1.492 MB de gráfica | 332 MB |
+| Equilibrado (recomendado) | 560 MB de gráfica | 124 MB |
+| Ahorro de gráfica | 0 MB de gráfica, 560 MB de RAM | 0 MB, 124 MB de RAM |
 
 Si usas croma o máscaras en la cámara, coloca el retardo **antes** de esos filtros, o usa el modo Calidad.
 

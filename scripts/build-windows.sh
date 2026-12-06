@@ -57,6 +57,7 @@ cp "$VOSK_DIR"/libvosk.dll "$VOSK_DIR"/libgcc_s_seh-1.dll "$VOSK_DIR"/libstdc++-
 cp -r "$ROOT/data/." "$PKG/data/obs-plugins/censortron/"
 if [ -n "${MODEL_DIR:-}" ] && [ -d "$MODEL_DIR" ]; then
   cp -r "$MODEL_DIR" "$PKG/data/obs-plugins/censortron/modelo-es"
+  "$ROOT/scripts/ajustar-modelo.sh" "$PKG/data/obs-plugins/censortron/modelo-es"
 else
   echo "AVISO: sin modelo de voz; el usuario debe descargarlo (ver GUIA-INSTALACION.md)"
 fi

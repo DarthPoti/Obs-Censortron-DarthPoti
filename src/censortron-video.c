@@ -335,7 +335,7 @@ static void rv_update(void *data, obs_data_t *settings)
 
 static void rv_defaults(obs_data_t *s)
 {
-	obs_data_set_default_int(s, S_DELAY, 1500);
+	obs_data_set_default_int(s, S_DELAY, 3000);
 	obs_data_set_default_int(s, S_MODE, MODO_EQUILIBRADO);
 }
 
@@ -346,7 +346,7 @@ static obs_properties_t *rv_properties(void *data)
 	UNUSED_PARAMETER(data);
 	censortron_add_info(props, T_("InfoVideo"));
 	p = obs_properties_add_int_slider(props, S_DELAY, T_("Retardo"), 0,
-					  3000, 50);
+					  5000, 50);
 	obs_property_int_set_suffix(p, " ms");
 	p = obs_properties_add_list(props, S_MODE, T_("ModoVideo"),
 				    OBS_COMBO_TYPE_LIST, OBS_COMBO_FORMAT_INT);
