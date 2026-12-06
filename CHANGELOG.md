@@ -1,6 +1,12 @@
 # Historial de versiones
 
-## 1.0.0 (sin publicar)
+## 1.0.1 (sin publicar)
+- Nuevo: la guía de instalación y uso se abre en una **ventana propia dentro de OBS**, con **imágenes** de cada paso y botones **Atrás**, **Siguiente** y **Cerrar** (también con las flechas del teclado). En español e inglés según el idioma de OBS.
+- Se abre sola al instalar y tras cada actualización (empezando por las novedades), y cuando quieras en **Herramientas › Guía de Censortron**.
+- Si la ventana no se pudiera cargar, se usan las ventanas del sistema de antes.
+- Windows: la ventana de la guía va en `censortron-guia.dll`, compilada con MSVC como el Qt de OBS.
+
+## 1.0.0 - 2026-12-06
 Primera versión estable de Censortron by DarthPoti, tras las pruebas de las betas 1 a 4. Incluye todo lo de las betas y además:
 
 - Nuevo: sonidos graciosos de serie para tapar las palabras, **cuac de pato** y **pedo**, además del pitido, el silencio y el audio propio. Se eligen por fuente en «Sonido de censura».

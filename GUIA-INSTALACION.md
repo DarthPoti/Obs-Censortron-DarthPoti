@@ -1,6 +1,6 @@
 # Guía de instalación de Censortron by DarthPoti
 
-Autor: DarthPoti · Versión 1.0.0
+Autor: DarthPoti · Versión 1.0.1
 
 ## 1. Instalar
 
@@ -41,7 +41,7 @@ Autor: DarthPoti · Versión 1.0.0
    - Si tu equipo va justo de CPU, desactiva el Detector rápido y sube el retardo a 3.000 ms.
 4. Repite en cada fuente que quieras limpiar (Discord, juego…). Cada una puede tener su propio sonido.
 
-> La primera vez que abras OBS tras instalar o actualizar, Censortron te enseña estos pasos en unas ventanas. Puedes volver a verlas en **Herramientas › Censortron: guía de instalación y uso**.
+> La primera vez que abras OBS tras instalar o actualizar, Censortron te enseña estos pasos en una ventana con imágenes, con botones Atrás y Siguiente. Puedes volver a abrirla en **Herramientas › Guía de Censortron**.
 
 ## 3. Sincronizar el vídeo (importante)
 

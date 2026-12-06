@@ -10,7 +10,7 @@
 
 **Plugin de OBS Studio que censura palabras en directo.** Escucha tu micrófono (y las fuentes de audio que elijas: Discord, juego, navegador…), reconoce lo que se dice **sin internet** y tapa las palabras de tu lista con un pitido, con un audio de tu PC o con silencio, **antes** de que lleguen al directo o a la grabación.
 
-Autor: **DarthPoti** · Versión: **1.0.0** · Licencia: GPL-3.0-or-later · **Windows 10/11, macOS 11+ (Apple Silicon e Intel) y Linux x86_64** · OBS Studio 30 o superior
+Autor: **DarthPoti** · Versión: **1.0.1** · Licencia: GPL-3.0-or-later · **Windows 10/11, macOS 11+ (Apple Silicon e Intel) y Linux x86_64** · OBS Studio 30 o superior
 
 ## Cómo funciona
 
@@ -23,6 +23,7 @@ Autor: **DarthPoti** · Versión: **1.0.0** · Licencia: GPL-3.0-or-later · **W
 ## Características
 
 - Filtro de audio para cualquier fuente: micrófono, Discord, juego, escritorio. Cada fuente con sus propios ajustes.
+- Guía con imágenes dentro de OBS (Atrás / Siguiente), en Herramientas › Guía de Censortron.
 - Sonido de censura por fuente: **pitido clásico** (tono y volumen ajustables), sonidos graciosos de serie (**cuac de pato** y **pedo**), **audio .wav de tu PC** o silencio. Botón **Escuchar sonido** para oírlo antes (solo en tu equipo).
 - Lista de palabras y **lista blanca** en archivos de texto, editables y que se recargan solas, incluso en directo.
 - Lista inicial de 307 palabras (español de España y latinoamericano). Comodín `*` y frases de varias palabras.
