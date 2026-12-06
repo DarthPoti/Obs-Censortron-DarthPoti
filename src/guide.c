@@ -15,6 +15,7 @@
 #include <util/threading.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include "guide.h"
 #include "version.h"
 
@@ -56,6 +57,12 @@ static int run_capture(char *const argv[], char *out, size_t outsz)
 		return -1;
 	pid_t pid = fork();
 	if (pid == 0) {
+		/* zenity rechaza textos con tildes si el sistema no usa UTF-8 */
+		const char *lc = getenv("LC_ALL");
+		if (!lc || !*lc)
+			lc = getenv("LANG");
+		if (!lc || (!strstr(lc, "UTF-8") && !strstr(lc, "utf8")))
+			setenv("LC_ALL", "C.UTF-8", 1);
 		dup2(fd[1], 1);
 		close(fd[0]);
 		execvp(argv[0], argv);
@@ -126,11 +133,31 @@ static bool show_step(const char *title, const char *text, bool last)
 }
 #endif
 
+/* Tras una actualizacion, la guia empieza con las novedades de la version
+ * (Guia.Novedades en el idioma de OBS: se reescribe en cada version). */
+static bool guide_after_update = false;
+
 static void *guide_thread(void *param)
 {
 	(void)param;
 	os_set_thread_name("censortron-guia");
-	for (int i = 1; i <= GUIDE_STEPS; i++) {
+	int first = 1;
+	if (guide_after_update) {
+		struct dstr title = {0}, text = {0};
+		dstr_printf(&title, "Censortron by DarthPoti - %s %s", obs_module_text("Guia.TituloNovedades"),
+			    CENSORTRON_VERSION);
+		dstr_printf(&text, "%s\n\n%s", obs_module_text("Guia.Novedades"),
+			    obs_module_text("Guia.RepasoTrasNovedades"));
+		bool go = show_step(title.array, text.array, false);
+		dstr_free(&title);
+		dstr_free(&text);
+		guide_after_update = false;
+		if (!go)
+			first = GUIDE_STEPS + 1;
+		else
+			first = 2; /* la bienvenida sobra: ya lo tenia instalado */
+	}
+	for (int i = first; i <= GUIDE_STEPS; i++) {
 		char key[32], tkey[32];
 		snprintf(key, sizeof(key), "Guia.%d", i);
 		snprintf(tkey, sizeof(tkey), "Guia.Titulo%d", i);
@@ -175,7 +202,13 @@ static bool guide_seen_mark(void)
 		obs_data_t *d = obs_data_create_from_json_file(path);
 		if (!d)
 			d = obs_data_create();
-		seen = strcmp(obs_data_get_string(d, "guia_version"), CENSORTRON_VERSION) == 0;
+		const char *prev = obs_data_get_string(d, "guia_version");
+		seen = strcmp(prev, CENSORTRON_VERSION) == 0;
+		/* habia otra version guardada, o ya habia listas de palabras de una
+		 * version anterior a la guia: es una actualizacion */
+		char *old_list = obs_module_config_path("palabras.txt");
+		guide_after_update = !seen && (*prev || (old_list && os_file_exists(old_list)));
+		bfree(old_list);
 		if (!seen) {
 			obs_data_set_string(d, "guia_version", CENSORTRON_VERSION);
 			obs_data_save_json_safe(d, path, "tmp", "bak");

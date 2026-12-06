@@ -2,6 +2,7 @@
 
 ## Sin publicar (0.1.0-beta.5)
 - Nuevo: guía de instalación y uso en ventanas emergentes la primera vez que se abre OBS tras instalar o actualizar Censortron (Windows, macOS y Linux). Se puede volver a ver en Herramientas › Censortron: guía de instalación y uso.
+- Tras una actualización, la guía empieza con las novedades de la versión.
 - Mac: la guía y un nuevo LEEME-PRIMERO.txt dentro del zip explican qué hacer si macOS no deja abrir `instalar.command` y ofrece mandarlo a la papelera.
 
 ## 0.1.0-beta.4 - 2026-12-06
