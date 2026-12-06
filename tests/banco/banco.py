@@ -46,6 +46,8 @@ def main():
     ap.add_argument("--conf", type=float, default=0.6)
     ap.add_argument("--repeticiones", type=int, default=1)
     ap.add_argument("--sens-ventanas", type=int, default=1)
+    ap.add_argument("--corte-inicio", action="store_true", help="ventanas: ignorar palabras cortadas al principio")
+    ap.add_argument("--unir", action="store_true", help="unir palabras partidas (hijo+puta, re+pito)")
     ap.add_argument("--frecuentes", help="lista de frecuencias (palabra cuenta por linea)")
     ap.add_argument("--n-frecuentes", type=int, default=0)
     ap.add_argument("--sin-gramatica", action="store_true", help="ventanas con el modelo completo")
@@ -80,7 +82,7 @@ def main():
         audio = leer_audio(ruta)
         dets, cpu, dur = detectores.detectar(lib, modelo, comp, audio, a.sens, a.modo, grm,
                                              a.ventana, a.salto, a.conf, a.repeticiones,
-                                             a.sens_ventanas)
+                                             a.sens_ventanas, a.corte_inicio, a.unir)
         total_cpu += cpu; total_audio += dur
         esp = esperadas(comp, texto)
         g = grupos.setdefault(grupo, {"clips": 0, "segundos": 0.0, "esperadas": 0, "tapadas": 0,

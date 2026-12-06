@@ -29,6 +29,7 @@ extern char **environ;
 #include "matcher.h"
 #include "wav.h"
 #include "vosk_api.h"
+#include "version.h"
 
 #define T_(s) obs_module_text(s)
 
@@ -163,6 +164,101 @@ static int64_t file_mtime(const char *path)
 #endif
 }
 
+/* true si 'text' tiene una linea con la misma palabra o frase que 'line'
+ * (sin mayusculas, tildes ni '#': una palabra que el usuario comento
+ * cuenta como presente, para no volver a activarla). */
+static bool text_has_entry(const char *text, const char *line)
+{
+	char want[256], got[256], buf[256];
+	censura_normalize(line, want, sizeof(want));
+	if (!*want)
+		return true;
+	for (const char *p = text; p && *p;) {
+		const char *e = strchr(p, '\n');
+		size_t n = e ? (size_t)(e - p) : strlen(p);
+		if (n >= sizeof(buf))
+			n = sizeof(buf) - 1;
+		memcpy(buf, p, n);
+		buf[n] = 0;
+		censura_normalize(buf, got, sizeof(got));
+		if (strcmp(got, want) == 0)
+			return true;
+		p = e ? e + 1 : NULL;
+	}
+	return false;
+}
+
+/* Al actualizar, anade a la lista del usuario las palabras que la nueva
+ * version trae de serie y la anterior no tenia. Las que el usuario borro
+ * o comento no se vuelven a anadir. La lista de serie de la ultima vez se
+ * guarda en "base-<nombre>"; si falta (se actualiza desde 1.0.1 o antes)
+ * se usa "anterior-<nombre>" de los datos del plugin. */
+static void merge_new_entries(const char *name, const char *cfg)
+{
+	struct dstr bname = {0}, pname = {0};
+	dstr_printf(&bname, "base-%s", name);
+	dstr_printf(&pname, "anterior-%s", name);
+	char *src = obs_module_file(name);
+	char *base = obs_module_config_path(bname.array);
+	char *shipped = src ? os_quick_read_utf8_file(src) : NULL;
+	char *old = base ? os_quick_read_utf8_file(base) : NULL;
+	bool have_base = old != NULL;
+	if (!old) {
+		char *prev = obs_module_file(pname.array);
+		if (prev) {
+			old = os_quick_read_utf8_file(prev);
+			bfree(prev);
+		}
+	}
+	if (shipped && old && strcmp(shipped, old) != 0) {
+		char *mine = os_quick_read_utf8_file(cfg);
+		struct dstr add = {0};
+		int count = 0;
+		for (const char *p = shipped; mine && p && *p;) {
+			const char *e = strchr(p, '\n');
+			size_t n = e ? (size_t)(e - p) : strlen(p);
+			char line[256];
+			if (n >= sizeof(line))
+				n = sizeof(line) - 1;
+			memcpy(line, p, n);
+			line[n] = 0;
+			while (n && (line[n - 1] == '\r' || line[n - 1] == ' '))
+				line[--n] = 0;
+			if (n && line[0] != '#' && !text_has_entry(old, line) &&
+			    !text_has_entry(mine, line) &&
+			    !(add.array && text_has_entry(add.array, line))) {
+				dstr_catf(&add, "%s\n", line);
+				count++;
+			}
+			p = e ? e + 1 : NULL;
+		}
+		if (count) {
+			struct dstr out = {0};
+			dstr_copy(&out, mine);
+			if (out.len && out.array[out.len - 1] != '\n')
+				dstr_cat(&out, "\n");
+			dstr_catf(&out, "\n# Nuevas en Censortron %s\n%s",
+				  CENSORTRON_VERSION, add.array);
+			if (os_quick_write_utf8_file_safe(cfg, out.array, out.len,
+							  false, "tmp", NULL))
+				blog(LOG_INFO,
+				     "[Censortron] %d palabras nuevas anadidas a tu lista (%s)",
+				     count, name);
+			dstr_free(&out);
+		}
+		dstr_free(&add);
+		bfree(mine);
+	}
+	if (shipped && base && (!have_base || strcmp(shipped, old) != 0))
+		os_quick_write_utf8_file(base, shipped, strlen(shipped), false);
+	bfree(shipped);
+	bfree(old);
+	bfree(base);
+	bfree(src);
+	dstr_free(&bname);
+	dstr_free(&pname);
+}
+
 /* Copia la lista por defecto a la carpeta de configuracion del usuario
  * (escribible) la primera vez, y devuelve su ruta. */
 static char *default_list_path(const char *name)
@@ -182,6 +278,7 @@ static char *default_list_path(const char *name)
 			bfree(src);
 		}
 	}
+	merge_new_entries(name, cfg);
 	return cfg;
 }
 
@@ -253,15 +350,75 @@ static void on_match(void *param, size_t first, size_t last,
 	}
 }
 
+static void found_cb(void *param, size_t first, size_t last,
+		     const struct censura_entry *e)
+{
+	UNUSED_PARAMETER(first);
+	UNUSED_PARAMETER(last);
+	UNUSED_PARAMETER(e);
+	*(bool *)param = true;
+}
+
+/* true si la palabra suelta esta en la lista (coincidencia exacta) */
+static bool in_list(struct censortron *ct, const char *txt)
+{
+	struct censura_word w = {0};
+	bool found = false;
+	censura_phonetic_key(txt, w.key, CENSURA_KEY_LEN);
+	censura_find(&ct->list, &ct->white, &w, 1, SENS_BAJA, found_cb, &found);
+	return found;
+}
+
+struct raw_word {
+	char txt[64];
+	double start, end;
+};
+
+/* Une dos palabras seguidas casi pegadas cuando juntas forman una palabra
+ * de la lista ("hijo"+"puta") o una palabra normal que el modelo conoce
+ * ("re"+"pito" = "repito", "re"+"coger" = "recoger"): asi no pita por el
+ * trozo ni deja escapar la palabra entera. */
+static size_t join_split_words(struct censortron *ct, struct raw_word *w, size_t n)
+{
+	size_t o = 0;
+	for (size_t i = 0; i < n; i++) {
+		if (i + 1 < n && w[i + 1].start - w[i].end < 0.06 &&
+		    strlen(w[i].txt) + strlen(w[i + 1].txt) < sizeof(w[i].txt)) {
+			char j[64];
+			size_t la = strlen(w[i].txt);
+			memcpy(j, w[i].txt, la);
+			strcpy(j + la, w[i + 1].txt);
+			if (in_list(ct, j) ||
+			    (ct->model && vosk_model_find_word(ct->model, j) >= 0 &&
+			     !in_list(ct, w[i].txt))) {
+				struct raw_word m;
+				memcpy(m.txt, j, sizeof(m.txt));
+				m.start = w[i].start;
+				m.end = w[i + 1].end;
+				w[o++] = m;
+				i++;
+				continue;
+			}
+		}
+		w[o++] = w[i];
+	}
+	return o;
+}
+
 /* final: resultado confirmado (se usa la sensibilidad elegida). offset: se
  * suma a los tiempos de las palabras. edge: si es >= 0, se ignoran las
- * palabras que acaban despues (cortadas por el final de la ventana). */
+ * palabras que acaban despues (cortadas por el final de la ventana).
+ * start_edge: si es >= 0, se ignoran las que empiezan antes (cortadas por
+ * el principio, "...culos" de "ridiculos": la ventana anterior ya las vio
+ * enteras). */
 static void process_words(struct censortron *ct, const char *json, bool final,
-			  const char *key, double offset, double edge)
+			  const char *key, double offset, double edge,
+			  double start_edge)
 {
 	obs_data_t *d;
 	obs_data_array_t *arr;
 	struct censura_word words[64];
+	struct raw_word raw[64];
 	size_t n = 0, count;
 	int sens;
 
@@ -282,16 +439,24 @@ static void process_words(struct censortron *ct, const char *json, bool final,
 		double ws = obs_data_get_double(w, "start") + offset;
 		double we = obs_data_get_double(w, "end") + offset;
 		if (txt && *txt && strcmp(txt, "[unk]") != 0 &&
-		    (edge < 0 || we < edge)) {
-			censura_phonetic_key(txt, words[n].key, CENSURA_KEY_LEN);
-			words[n].start = ws;
-			words[n].end = we;
+		    (edge < 0 || we < edge) &&
+		    (start_edge < 0 || ws > start_edge)) {
+			snprintf(raw[n].txt, sizeof(raw[n].txt), "%s", txt);
+			raw[n].start = ws;
+			raw[n].end = we;
 			n++;
 		}
 		obs_data_release(w);
 	}
 	obs_data_array_release(arr);
 	obs_data_release(d);
+
+	n = join_split_words(ct, raw, n);
+	for (size_t i = 0; i < n; i++) {
+		censura_phonetic_key(raw[i].txt, words[i].key, CENSURA_KEY_LEN);
+		words[i].start = raw[i].start;
+		words[i].end = raw[i].end;
+	}
 
 	pthread_mutex_lock(&ct->set_mtx);
 	sens = ct->sens;
@@ -307,7 +472,7 @@ static void process_words(struct censortron *ct, const char *json, bool final,
 static void process_json(struct censortron *ct, const char *json, bool final)
 {
 	process_words(ct, json, final, final ? "result" : "partial_result", 0.0,
-		      -1.0);
+		      -1.0, -1.0);
 }
 
 /* Detector rapido: reconoce el ultimo WIN_LEN de audio desde cero. */
@@ -328,7 +493,8 @@ static void run_window(struct censortron *ct)
 	double offset = win_start - (double)ct->win_fed / REC_RATE;
 	ct->win_fed += WIN_LEN;
 	process_words(ct, js, false, "result", offset,
-		      (double)ct->fed16 / REC_RATE - WIN_EDGE);
+		      (double)ct->fed16 / REC_RATE - WIN_EDGE,
+		      ct->fed16 > WIN_LEN ? win_start + WIN_EDGE : -1.0);
 }
 
 static void feed_window(struct censortron *ct, const int16_t *chunk, size_t n)

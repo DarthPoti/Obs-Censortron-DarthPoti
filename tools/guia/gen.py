@@ -8,7 +8,7 @@ T = {
  'es': dict(
   tag='Tapa las palabrotas antes de que salgan al directo',
   b1='100 % local', b2='Sin internet', b3='Gratis', b4='Win · Mac · Linux',
-  news='NOVEDADES', n1='Guía con imágenes', n2='Atrás y Siguiente', n3='Herramientas › Guía de Censortron',
+  news='NOVEDADES', n1='Menos pitidos sin motivo', n2='Pilla palabras partidas', n3='9 palabras nuevas en la lista',
   mixer='Mezclador de audio', mic='Mic/Aux', desk='Audio del escritorio', filt='Filtros', props='Propiedades', hide='Ocultar',
   afilt='Filtros de audio', add='Añadir filtro', f1='Compresor', f2='Supresión de ruido', f3='Puerta de ruido',
   delay='Retardo', fast='Detector rápido', sens='Sensibilidad', media='Media (recomendada)', snd='Sonido de censura', beep='Pitido clásico', listen='Escuchar sonido',
@@ -21,7 +21,7 @@ T = {
  'en': dict(
   tag='Covers swear words before they reach your stream',
   b1='100% local', b2='Offline', b3='Free', b4='Win · Mac · Linux',
-  news="WHAT'S NEW", n1='Guide with pictures', n2='Back and Next', n3='Tools › Censortron guide',
+  news="WHAT'S NEW", n1='Fewer false beeps', n2='Catches split words', n3='9 new words in the list',
   mixer='Audio Mixer', mic='Mic/Aux', desk='Desktop Audio', filt='Filters', props='Properties', hide='Hide',
   afilt='Audio filters', add='Add filter', f1='Compressor', f2='Noise Suppression', f3='Noise Gate',
   delay='Delay', fast='Fast detector', sens='Sensitivity', media='Medium (recommended)', snd='Censor sound', beep='Classic beep', listen='Listen to sound',
@@ -177,7 +177,7 @@ def p7(t):
 
 if __name__ == '__main__':
     import sys
-    ver = sys.argv[1] if len(sys.argv) > 1 else '1.0.1'
+    ver = sys.argv[1] if len(sys.argv) > 1 else '1.1.0'
     for lang, t in T.items():
         for name, fn in [('paso-1', p1), ('paso-2', p2), ('paso-3', p3), ('paso-4', p4), ('paso-5', p5), ('paso-6', p6), ('paso-7', p7)]:
             open(os.path.join(OUT, f'{lang}-{name}.html'), 'w').write(fn(t))
