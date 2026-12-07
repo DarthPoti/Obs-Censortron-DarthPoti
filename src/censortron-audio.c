@@ -586,6 +586,62 @@ static void load_lists(struct censortron *ct, bool force)
 	bfree(wp);
 }
 
+/* ---------- modelo compartido ----------
+ * Varias fuentes con el mismo modelo lo cargan una sola vez: con el modelo
+ * grande (cientos de MB) cada filtro gastaria esa memoria por separado. */
+#define MODEL_CACHE 8
+static pthread_mutex_t model_mtx = PTHREAD_MUTEX_INITIALIZER;
+static struct {
+	char *path;
+	VoskModel *model;
+	int refs;
+} model_cache[MODEL_CACHE];
+
+static VoskModel *model_acquire(const char *path)
+{
+	VoskModel *m = NULL;
+	pthread_mutex_lock(&model_mtx);
+	for (int i = 0; i < MODEL_CACHE && !m; i++)
+		if (model_cache[i].model && strcmp(model_cache[i].path, path) == 0) {
+			model_cache[i].refs++;
+			m = model_cache[i].model;
+		}
+	if (!m) {
+		m = vosk_model_new(path);
+		for (int i = 0; m && i < MODEL_CACHE; i++)
+			if (!model_cache[i].model) {
+				model_cache[i].path = bstrdup(path);
+				model_cache[i].model = m;
+				model_cache[i].refs = 1;
+				break;
+			}
+	}
+	pthread_mutex_unlock(&model_mtx);
+	return m;
+}
+
+static void model_release(VoskModel *m)
+{
+	bool cached = false;
+	if (!m)
+		return;
+	pthread_mutex_lock(&model_mtx);
+	for (int i = 0; i < MODEL_CACHE; i++)
+		if (model_cache[i].model == m) {
+			cached = true;
+			if (--model_cache[i].refs == 0) {
+				vosk_model_free(m);
+				bfree(model_cache[i].path);
+				model_cache[i].path = NULL;
+				model_cache[i].model = NULL;
+			}
+			break;
+		}
+	if (!cached) /* la cache estaba llena: era solo de este filtro */
+		vosk_model_free(m);
+	pthread_mutex_unlock(&model_mtx);
+}
+
 static void load_model(struct censortron *ct)
 {
 	char *mp;
@@ -608,7 +664,7 @@ static void load_model(struct censortron *ct)
 		ct->rec_win = NULL;
 	}
 	if (ct->model) {
-		vosk_model_free(ct->model);
+		model_release(ct->model);
 		ct->model = NULL;
 	}
 	bfree(ct->loaded_model_path);
@@ -617,7 +673,7 @@ static void load_model(struct censortron *ct)
 		blog(LOG_WARNING, "[Censortron] no hay modelo de voz configurado");
 		return;
 	}
-	ct->model = vosk_model_new(mp);
+	ct->model = model_acquire(mp);
 	if (!ct->model) {
 		blog(LOG_ERROR,
 		     "[Censortron] no se pudo cargar el modelo de voz en '%s'. "
@@ -1222,7 +1278,7 @@ static void ct_destroy(void *data)
 	if (ct->rec_win)
 		vosk_recognizer_free(ct->rec_win);
 	if (ct->model)
-		vosk_model_free(ct->model);
+		model_release(ct->model);
 	censura_list_free(&ct->list);
 	censura_list_free(&ct->white);
 	if (ct->resampler)
