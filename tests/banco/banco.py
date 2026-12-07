@@ -46,7 +46,9 @@ def main():
     ap.add_argument("--conf", type=float, default=0.6)
     ap.add_argument("--repeticiones", type=int, default=1)
     ap.add_argument("--sens-ventanas", type=int, default=1)
-    ap.add_argument("--corte-inicio", action="store_true", help="ventanas: ignorar palabras cortadas al principio")
+    ap.add_argument("--corte-inicio", action="store_const", const=1, default=0, help="ventanas: ignorar palabras cortadas al principio")
+    ap.add_argument("--corte-listo", dest="corte_inicio", action="store_const", const=2,
+                    help="ventanas: ignorar la palabra del principio solo si la ventana anterior oyo ahi otra entera")
     ap.add_argument("--unir", action="store_true", help="unir palabras partidas (hijo+puta, re+pito)")
     ap.add_argument("--frecuentes", help="lista de frecuencias (palabra cuenta por linea)")
     ap.add_argument("--n-frecuentes", type=int, default=0)
@@ -91,14 +93,20 @@ def main():
         g["clips"] += 1; g["segundos"] += dur; g["esperadas"] += len(esp)
         pend = list(esp)
         for d in sorted(dets, key=lambda d: d["inicio"]):
-            if d["entrada"] in pend:
-                pend.remove(d["entrada"])
+            igual = next((e for e in pend if e == d["entrada"]), None) or \
+                next((e for e in pend if comp.parecidas(e, d["entrada"])), None)
+            if igual is not None:
+                pend.remove(igual)
                 g["tapadas"] += 1
                 g["reaccion"].append(d["aviso"] - d["fin"])
                 for r in retardos:
                     # a tiempo si el aviso llega antes de que salga el comienzo
                     if d["aviso"] + 0.02 <= d["inicio"] - PRE + r / 1000.0:
                         g["a_tiempo"][r] += 1
+                if fallos and d["aviso"] + 0.02 > d["inicio"] - PRE + 1.5:
+                    tarde = d["aviso"] + 0.02 - (d["inicio"] - PRE + 1.5)
+                    fallos.write(f"tarde\t{d['entrada']}\t{grupo}\t{ruta}\t{tarde:.2f}s tarde, "
+                                 f"dura {d['fin'] - d['inicio']:.2f}s, por {d['origen']}\t{texto}\n")
             else:
                 g["sin_motivo"] += 1
                 if fallos:
