@@ -185,17 +185,32 @@ static ct_guide_qt_show_fn load_qt_guide(void)
 	if (tried)
 		return fn;
 	tried = true;
-	char *path = obs_module_file("censortron-guia.dll");
+	char *rel = obs_module_file("censortron-guia.dll");
+	/* obs_module_file da una ruta relativa con '/': LoadLibraryEx con
+	 * LOAD_WITH_ALTERED_SEARCH_PATH necesita una ruta absoluta con '\\'
+	 * (si no, no encuentra la dll y se usaban las ventanas del sistema). */
+	char *path = rel ? os_get_abs_path_ptr(rel) : NULL;
 	if (path) {
+		for (char *c = path; *c; c++)
+			if (*c == '/')
+				*c = '\\';
 		wchar_t *w = wide(path);
 		HMODULE h = LoadLibraryExW(w, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+		DWORD err = h ? 0 : GetLastError();
+		if (!h)
+			h = LoadLibraryW(w);
 		bfree(w);
 		if (h)
 			fn = (ct_guide_qt_show_fn)(void *)GetProcAddress(h, "ct_guide_qt_show");
 		if (!fn)
-			blog(LOG_WARNING, "[Censortron] no se pudo cargar la ventana de la guia (%s)", path);
+			blog(LOG_WARNING,
+			     "[Censortron] no se pudo cargar la ventana de la guia (%s, error %lu/%lu)",
+			     path, (unsigned long)err, (unsigned long)GetLastError());
+		else
+			blog(LOG_INFO, "[Censortron] ventana de la guia cargada");
 	}
 	bfree(path);
+	bfree(rel);
 	return fn;
 }
 #elif defined(CT_NO_QT)
