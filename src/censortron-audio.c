@@ -462,11 +462,15 @@ static void process_words(struct censortron *ct, const char *json, bool final,
 	sens = ct->sens;
 	pthread_mutex_unlock(&ct->set_mtx);
 
-	/* los resultados parciales y las ventanas cortas pueden equivocarse:
-	 * ahi solo coincidencias exactas, para no pitar de mas */
+	/* los resultados parciales pueden equivocarse: ahi solo coincidencias
+	 * exactas. Las ventanas cortas usan la sensibilidad elegida hasta la
+	 * media (la lista segura frena los parecidos): llegan antes palabras
+	 * como "imbeciles" o "desgraciado" que antes esperaban al final. */
 	struct match_ctx m = {ct, words, final || edge >= 0};
-	censura_find(&ct->list, &ct->white, words, n,
-		     final ? sens : SENS_BAJA, on_match, &m);
+	int use = final ? sens
+			: (edge >= 0 ? (sens < SENS_MEDIA ? sens : SENS_MEDIA)
+				     : SENS_BAJA);
+	censura_find(&ct->list, &ct->white, words, n, use, on_match, &m);
 }
 
 static void process_json(struct censortron *ct, const char *json, bool final)

@@ -125,6 +125,7 @@ def detectar(lib, modelo, comp, audio, sens, modo="actual", grm=None,
     sig_ventana = W
     cand = []
     servidas = 0  # vosk no reinicia los tiempos con reset: se descuentan
+    previas = []  # palabras de la ventana anterior (corte_inicio == 2)
 
     en_vocab = lambda w: lib.vosk_model_find_word(modelo, w.encode()) >= 0
 
@@ -167,8 +168,21 @@ def detectar(lib, modelo, comp, audio, sens, modo="actual", grm=None,
             pal = [p for p in pal if p[2] < sig_ventana / 16000.0 - 0.05]
             # palabra cortada por el principio ("...culos" de "ridiculos"): ya la
             # vio entera una ventana anterior
-            if corte_inicio and a0 > 0:
+            if corte_inicio == 1 and a0 > 0:
                 pal = [p for p in pal if p[1] > a0 / 16000.0 + 0.05]
+            elif corte_inicio == 2 and a0 > 0:
+                # solo se descarta si la ventana anterior oyo ahi otra palabra
+                # entera distinta ("ridiculos" y ahora "culos")
+                lim = a0 / 16000.0 + 0.05
+                def trozo(p):
+                    if p[1] > lim:
+                        return False
+                    return any(q[0] != p[0] and q[1] < p[2] and q[2] > p[1] for q in previas)
+                nuevas = pal
+                pal = [p for p in pal if not trozo(p)]
+                previas = nuevas
+            else:
+                previas = pal
             if unir:
                 pal = unir_partidas(pal, comp, en_vocab)
             # cuantas ventanas seguidas han oido la misma palabra

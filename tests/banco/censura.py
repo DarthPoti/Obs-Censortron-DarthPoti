@@ -34,6 +34,8 @@ def _lib(destino):
     lib.censura_list_load.argtypes = [ctypes.POINTER(Lista), ctypes.c_char_p]
     lib.censura_list_load.restype = ctypes.c_bool
     lib.censura_list_init.argtypes = [ctypes.POINTER(Lista)]
+    lib.censura_distance.argtypes = [ctypes.c_char_p, ctypes.c_char_p, ctypes.c_int]
+    lib.censura_distance.restype = ctypes.c_int
     lib.censura_find.argtypes = [ctypes.POINTER(Lista), ctypes.POINTER(Lista), ctypes.POINTER(Word),
                                  ctypes.c_size_t, ctypes.c_int, CB, ctypes.c_void_p]
     return lib
@@ -52,6 +54,15 @@ class Comparador:
         b = ctypes.create_string_buffer(KEY_LEN)
         self.lib.censura_phonetic_key(palabra.encode(), b, KEY_LEN)
         return b.value
+
+    def parecidas(self, a, b):
+        """True si dos entradas tapan lo mismo: alguna palabra de una suena casi
+        igual que alguna de la otra ("imbecil"/"imbeciles", "puta"/"hijo de puta")."""
+        if a == b:
+            return True
+        ka = [self.clave(w) for w in a.split()]
+        kb = [self.clave(w) for w in b.split()]
+        return any(self.lib.censura_distance(x, y, 2) <= 2 for x in ka for y in kb if len(x) > 2 and len(y) > 2)
 
     def buscar(self, palabras, sens):
         """palabras: [(texto, inicio, fin)]. Devuelve [(primera, ultima, entrada)]."""

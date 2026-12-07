@@ -1,6 +1,10 @@
 # Historial de versiones
 
-## Próxima versión (sin publicar) - 1.3.0
+## Próxima versión (sin publicar) - 1.4.0
+- Más palabrotas tapadas a tiempo: el detector rápido acepta también palabras que suenan casi igual que una de la lista (hasta la sensibilidad media), en vez de solo las idénticas. Palabras como «imbéciles», «desgraciado» o «estúpido» ya no esperan al final de la frase. En 879 frases reales, a tiempo con 1,5 s pasa del 85,5 % al 86,8 %. Los pitidos sin motivo en habla normal quedan en 2 por hora (antes de la 1.3.0 eran 11,5).
+- Banco de pruebas: tapar una palabra con una entrada vecina («imbécil» por «imbéciles») ya cuenta como acierto, no como fallo. Se ha añadido el informe de palabras que llegan tarde (--fallos).
+
+## 1.3.0 - 2026-12-07
 - Muchos menos pitidos sin motivo: 41 palabras normales que sonaban parecido a una palabrota pasan a la lista segura (comida/cogida, idioma/idiota, tarda/tarada, casada/cagada, María/marica...). En 1.680 grabaciones de habla normal de 6 acentos, los pitidos sin motivo bajan de 11,5 a 1,1 por hora (acento venezolano: de 32 a 4,6). Las palabrotas se siguen tapando igual (86,6 % en voces reales). Al actualizar se añaden a tu lista segura.
 - README con resumen en inglés, enlace a la web codepoti.com y a la última versión.
 
