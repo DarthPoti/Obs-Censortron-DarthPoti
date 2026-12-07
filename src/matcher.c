@@ -336,22 +336,28 @@ size_t censura_find(const struct censura_list *list,
 	for (size_t i = 0; i < nwords; i++) {
 		if (censura_is_whitelisted(white, words[i].key))
 			continue;
+		/* una coincidencia por palabra inicial: la mas larga, para que
+		 * "puto argentino" o "me cago en tu madre" tapen la frase entera
+		 * y no solo la primera palabra */
+		const struct censura_entry *best = NULL;
 		for (size_t k = 0; k < list->count; k++) {
 			const struct censura_entry *e = &list->entries[k];
 			bool ok = true;
-			if (i + (size_t)e->nwords > nwords)
+			if (i + (size_t)e->nwords > nwords ||
+			    (best && e->nwords <= best->nwords))
 				continue;
 			for (int w = 0; w < e->nwords && ok; w++) {
 				bool last = w == e->nwords - 1;
 				ok = word_matches(words[i + w].key, e->keys[w],
 						  last && e->wildcard, sens);
 			}
-			if (ok) {
-				found++;
-				if (cb)
-					cb(param, i, i + e->nwords - 1, e);
-				break; /* una coincidencia por palabra inicial */
-			}
+			if (ok)
+				best = e;
+		}
+		if (best) {
+			found++;
+			if (cb)
+				cb(param, i, i + best->nwords - 1, best);
 		}
 	}
 	return found;

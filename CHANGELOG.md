@@ -1,6 +1,8 @@
 # Historial de versiones
 
-## Próxima versión (sin publicar)
+## Próxima versión (sin publicar) - 1.2.0
+- Nuevo: se tapa **«puto» + nacionalidad u origen** entero: «puto moro», «puta argentina», «putos franceses», «putas chinas»... 123 gentilicios y orígenes (países de América, Europa, África y Asia, comunidades de España y términos como moro, sudaca, gitano o guiri) en masculino, femenino y plural: 492 frases nuevas en su sección de la lista. Antes solo se tapaba «puto» y la nacionalidad se oía.
+- Mejorado: cuando varias entradas de la lista coinciden en la misma palabra, gana la frase más larga. Así «me cago en tu madre» o «hijo de puta» se tapan enteras aunque «me cago en» o «puta» también estén en la lista.
 - Arreglado (Windows): la guía salía en las ventanas antiguas del sistema en vez de en la ventana nueva con imágenes y botones Atrás y Siguiente. La ventana no se encontraba porque se buscaba con una ruta relativa. Si aun así no carga, el registro de OBS dice por qué.
 
 ## 1.1.0 - 2026-12-06
