@@ -10,7 +10,11 @@
 
 **Plugin de OBS Studio que censura palabras en directo.** Escucha tu micrófono (y las fuentes de audio que elijas: Discord, juego, navegador…), reconoce lo que se dice **sin internet** y tapa las palabras de tu lista con un pitido, con un audio de tu PC o con silencio, **antes** de que lleguen al directo o a la grabación.
 
-Autor: **DarthPoti** · Versión: **1.0.1** · Licencia: GPL-3.0-or-later · **Windows 10/11, macOS 11+ (Apple Silicon e Intel) y Linux x86_64** · OBS Studio 30 o superior
+**English:** Censortron is a free OBS Studio plugin that bleeps swear words live, offline, before they reach your stream or recording. Spanish word list (Spain and Latin America), custom beep or funny sounds, Windows, macOS and Linux.
+
+Web: [codepoti.com](https://codepoti.com) · Descarga: [última versión](../../releases/latest)
+
+Autor: **DarthPoti** · Licencia: GPL-3.0-or-later · **Windows 10/11, macOS 11+ (Apple Silicon e Intel) y Linux x86_64** · OBS Studio 30 o superior
 
 ## Cómo funciona
 
@@ -26,7 +30,7 @@ Autor: **DarthPoti** · Versión: **1.0.1** · Licencia: GPL-3.0-or-later · **W
 - Guía con imágenes dentro de OBS (Atrás / Siguiente), en Herramientas › Guía de Censortron.
 - Sonido de censura por fuente: **pitido clásico** (tono y volumen ajustables), sonidos graciosos de serie (**cuac de pato** y **pedo**), **audio .wav de tu PC** o silencio. Botón **Escuchar sonido** para oírlo antes (solo en tu equipo).
 - Lista de palabras y **lista blanca** en archivos de texto, editables y que se recargan solas, incluso en directo.
-- Lista inicial de 307 palabras (español de España y latinoamericano). Comodín `*` y frases de varias palabras.
+- Lista inicial con cientos de palabras y frases (español de España y latinoamericano), incluido «puto» + nacionalidad. Comodín `*` y frases de varias palabras. Al actualizar, las palabras nuevas de serie se añaden a tu lista sin tocar lo que hayas cambiado.
 - 3 niveles de sensibilidad.
 - Atajos de teclado para activar o pausar la censura.
 - Retardo de vídeo con 3 modos de memoria: Calidad, Equilibrado y Ahorro de gráfica (usa la RAM).
