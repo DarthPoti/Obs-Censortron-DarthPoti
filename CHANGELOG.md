@@ -1,6 +1,10 @@
 # Historial de versiones
 
-## Próxima versión (sin publicar) - 1.2.0
+## Próxima versión (sin publicar) - 1.3.0
+- Muchos menos pitidos sin motivo: 41 palabras normales que sonaban parecido a una palabrota pasan a la lista segura (comida/cogida, idioma/idiota, tarda/tarada, casada/cagada, María/marica...). En 1.680 grabaciones de habla normal de 6 acentos, los pitidos sin motivo bajan de 11,5 a 1,1 por hora (acento venezolano: de 32 a 4,6). Las palabrotas se siguen tapando igual (86,6 % en voces reales). Al actualizar se añaden a tu lista segura.
+- README con resumen en inglés, enlace a la web codepoti.com y a la última versión.
+
+## 1.2.0 - 2026-12-07
 - Nuevo: se tapa **«puto» + nacionalidad u origen** entero: «puto moro», «puta argentina», «putos franceses», «putas chinas»... 123 gentilicios y orígenes (países de América, Europa, África y Asia, comunidades de España y términos como moro, sudaca, gitano o guiri) en masculino, femenino y plural: 492 frases nuevas en su sección de la lista. Antes solo se tapaba «puto» y la nacionalidad se oía.
 - Mejorado: cuando varias entradas de la lista coinciden en la misma palabra, gana la frase más larga. Así «me cago en tu madre» o «hijo de puta» se tapan enteras aunque «me cago en» o «puta» también estén en la lista.
 - Arreglado (Windows): la guía salía en las ventanas antiguas del sistema en vez de en la ventana nueva con imágenes y botones Atrás y Siguiente. La ventana no se encontraba porque se buscaba con una ruta relativa. Si aun así no carga, el registro de OBS dice por qué.

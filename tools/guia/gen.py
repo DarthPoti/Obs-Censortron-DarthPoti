@@ -8,7 +8,7 @@ T = {
  'es': dict(
   tag='Tapa las palabrotas antes de que salgan al directo',
   b1='100 % local', b2='Sin internet', b3='Gratis', b4='Win · Mac · Linux',
-  news='NOVEDADES', n1='«Puto» + nacionalidad, tapado entero', n2='Frases largas tapadas enteras', n3='Windows: guía con imágenes',
+  news='NOVEDADES', n1='10 veces menos pitidos sin motivo', n2='41 palabras normales en la lista segura', n3='Las palabrotas, igual de tapadas',
   mixer='Mezclador de audio', mic='Mic/Aux', desk='Audio del escritorio', filt='Filtros', props='Propiedades', hide='Ocultar',
   afilt='Filtros de audio', add='Añadir filtro', f1='Compresor', f2='Supresión de ruido', f3='Puerta de ruido',
   delay='Retardo', fast='Detector rápido', sens='Sensibilidad', media='Media (recomendada)', snd='Sonido de censura', beep='Pitido clásico', listen='Escuchar sonido',
@@ -21,7 +21,7 @@ T = {
  'en': dict(
   tag='Covers swear words before they reach your stream',
   b1='100% local', b2='Offline', b3='Free', b4='Win · Mac · Linux',
-  news="WHAT'S NEW", n1='«Puto» + nationality, fully covered', n2='Long phrases fully covered', n3='Windows: guide with pictures',
+  news="WHAT'S NEW", n1='10x fewer false beeps', n2='41 normal words now on the safe list', n3='Swear words still covered',
   mixer='Audio Mixer', mic='Mic/Aux', desk='Desktop Audio', filt='Filters', props='Properties', hide='Hide',
   afilt='Audio filters', add='Add filter', f1='Compressor', f2='Noise Suppression', f3='Noise Gate',
   delay='Delay', fast='Fast detector', sens='Sensitivity', media='Medium (recommended)', snd='Censor sound', beep='Classic beep', listen='Listen to sound',
@@ -177,7 +177,7 @@ def p7(t):
 
 if __name__ == '__main__':
     import sys
-    ver = sys.argv[1] if len(sys.argv) > 1 else '1.2.0'
+    ver = sys.argv[1] if len(sys.argv) > 1 else '1.3.0'
     for lang, t in T.items():
         for name, fn in [('paso-1', p1), ('paso-2', p2), ('paso-3', p3), ('paso-4', p4), ('paso-5', p5), ('paso-6', p6), ('paso-7', p7)]:
             open(os.path.join(OUT, f'{lang}-{name}.html'), 'w').write(fn(t))

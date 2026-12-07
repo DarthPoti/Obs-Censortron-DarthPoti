@@ -33,3 +33,48 @@ pajarito
 pajar
 concha marina
 hostiario
+
+# ===== Palabras normales que se parecen a una de la lista (1.3.0) =====
+# Salieron como pitidos sin motivo en las pruebas con 1.680 grabaciones
+# de habla normal (6 acentos) o al repasar las 12.000 palabras más comunes.
+comida
+idioma
+idiomas
+tarda
+tardó
+tardado
+casado
+casada
+callado
+callada
+maría
+marina
+marisa
+marca
+caraca
+cogido
+cogía
+cocida
+culebra
+fulano
+veras
+verás
+verlas
+tirado
+patadas
+puñadas
+cólera
+capilla
+puchero
+maraña
+cuero
+volado
+romera
+manada
+camada
+corriendo
+corrida
+clero
+canadá
+berzas
+bastado
