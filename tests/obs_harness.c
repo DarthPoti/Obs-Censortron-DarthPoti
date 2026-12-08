@@ -164,6 +164,16 @@ int main(int argc, char **argv)
 		fwrite("data", 1, 4, f); v = n * 4; fwrite(&v, 4, 1, f);
 		fwrite(out_buf, 4, n, f); fclose(f);
 	}
+	if (getenv("WORDS_TXT")) {
+		/* boton "Guardar lista de palabras censuradas" (sin ventana de
+		 * OBS se guarda en la carpeta de configuracion del plugin) */
+		obs_properties_t *pr = obs_source_properties(filt);
+		obs_property_t *bt = obs_properties_get(pr, "palabras_guardar");
+		printf("boton palabras: %s\n", bt ? "si" : "NO");
+		if (bt)
+			obs_property_button_clicked(bt, filt);
+		obs_properties_destroy(pr);
+	}
 	obs_set_output_source(0, NULL);
 	obs_source_remove_audio_capture_callback(src, capture_cb, NULL);
 	obs_source_filter_remove(src, filt);

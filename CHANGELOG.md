@@ -1,6 +1,12 @@
 # Historial de versiones
 
-## Próxima versión (sin publicar) - 1.4.0
+## 1.5.0 - 2026-12-08
+- Nuevo: **lista de palabras censuradas**. Al final de los ajustes del filtro hay un apartado «Palabras censuradas» que dice cuántas se han tapado en la sesión y guarda un .txt con cada palabra tal como se oyó y cuántas veces (si se tapó por parecido, dice a qué entrada de la lista se parece). Al acabar el directo puedes revisarlo y poner en la lista blanca lo que no debía taparse. «Empezar de cero» pone el contador a cero.
+- Nuevo: todo lo de Censortron en OBS está en **Herramientas › CodePoti › Censortron** (guía y novedades, buscar actualizaciones, avisar de actualizaciones al abrir OBS), en un submenú que comparten todos los plugins de DarthPoti. El menú Herramientas queda limpio.
+- Más estable al cerrar OBS: el plugin se queda en memoria hasta el final, así que un aviso de actualización abierto o un sonido de prueba sonando ya no pueden colgar ni cerrar OBS de golpe; los avisos que lleguen mientras OBS se cierra no se muestran. En Mac y Linux, abrir la página de descarga ya no deja procesos zombi.
+- Varias fuentes con Censortron (micrófono, Discord...) comparten un solo modelo de voz en memoria en vez de cargar uno cada una.
+
+## 1.4.0 - 2026-12-07
 - Más palabrotas tapadas a tiempo: el detector rápido acepta también palabras que suenan casi igual que una de la lista (hasta la sensibilidad media), en vez de solo las idénticas. Palabras como «imbéciles», «desgraciado» o «estúpido» ya no esperan al final de la frase. En 879 frases reales, a tiempo con 1,5 s pasa del 85,5 % al 86,8 %. Los pitidos sin motivo en habla normal quedan en 2 por hora (antes de la 1.3.0 eran 11,5).
 - Banco de pruebas: tapar una palabra con una entrada vecina («imbécil» por «imbéciles») ya cuenta como acierto, no como fallo. Se ha añadido el informe de palabras que llegan tarde (--fallos).
 
