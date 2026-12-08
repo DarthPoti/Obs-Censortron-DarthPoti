@@ -45,6 +45,27 @@ CT_GUIDE_API int ct_guide_qt_show(int abi, void *parent, const struct ct_guide_l
 typedef int (*ct_guide_qt_show_fn)(int abi, void *parent, const struct ct_guide_labels *labels,
 				   const struct ct_guide_page *pages, int count, int start);
 
+/* Menu compartido de los plugins de DarthPoti: Herramientas > CodePoti >
+ * <plugin> > <label>. Si otro plugin ya creo "CodePoti", se reutiliza
+ * (se busca por objectName "CodePotiMenu"; el de cada plugin es
+ * "CodePoti.<plugin>"; al principio de Herramientas con un separador). checkable: casilla marcada o no.
+ * Llamar desde el hilo de la interfaz. Devuelve 1 si lo ha anadido. */
+typedef void (*ct_menu_cb)(void *data);
+CT_GUIDE_API int ct_codepoti_menu_add(int abi, void *main_window, const char *plugin, const char *label,
+				      ct_menu_cb cb, void *data, int checkable, int checked);
+typedef int (*ct_codepoti_menu_add_fn)(int abi, void *main_window, const char *plugin, const char *label,
+				       ct_menu_cb cb, void *data, int checkable, int checked);
+CT_GUIDE_API void ct_codepoti_menu_remove_all(void);
+typedef void (*ct_codepoti_menu_remove_all_fn)(void);
+
+/* Ventana "Guardar como" (hilo de la interfaz). default_name: nombre de
+ * archivo propuesto (en la carpeta Documentos). Devuelve 1 y la ruta UTF-8
+ * en out si el usuario elige un archivo; 0 si cancela o no se puede. */
+CT_GUIDE_API int ct_save_file_dialog(int abi, void *parent, const char *title, const char *default_name,
+				     const char *filter, char *out, int out_size);
+typedef int (*ct_save_file_dialog_fn)(int abi, void *parent, const char *title, const char *default_name,
+				      const char *filter, char *out, int out_size);
+
 #ifdef __cplusplus
 }
 #endif

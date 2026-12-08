@@ -6,7 +6,7 @@
  * La primera vez que se abre OBS despues de instalar o actualizar
  * Censortron aparece una guia corta, paso a paso, con ventanas del propio
  * sistema (Windows, macOS y Linux). Se puede volver a ver en
- * Herramientas > Censortron: guia de instalacion y uso.
+ * Herramientas > CodePoti > Censortron > Guia de uso y novedades.
  */
 #include <obs-module.h>
 #include <obs-frontend-api.h>
@@ -178,43 +178,69 @@ static void *guide_thread(void *param)
 #ifdef _WIN32
 /* En Windows la ventana va en censortron-guia.dll (compilada con MSVC como
  * el Qt de OBS); el plugin se compila con MinGW y solo la llama en C. */
+static void *qt_symbol(const char *name)
+{
+	static HMODULE h = NULL;
+	static bool tried = false;
+	if (!tried) {
+		tried = true;
+		char *rel = obs_module_file("censortron-guia.dll");
+		/* obs_module_file da una ruta relativa con '/': LoadLibraryEx con
+		 * LOAD_WITH_ALTERED_SEARCH_PATH necesita una ruta absoluta con '\\'
+		 * (si no, no encuentra la dll y se usaban las ventanas del sistema). */
+		char *path = rel ? os_get_abs_path_ptr(rel) : NULL;
+		if (path) {
+			for (char *c = path; *c; c++)
+				if (*c == '/')
+					*c = '\\';
+			wchar_t *w = wide(path);
+			h = LoadLibraryExW(w, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+			DWORD err = h ? 0 : GetLastError();
+			if (!h)
+				h = LoadLibraryW(w);
+			bfree(w);
+			if (!h)
+				blog(LOG_WARNING,
+				     "[Censortron] no se pudo cargar la ventana de la guia (%s, error %lu/%lu)",
+				     path, (unsigned long)err, (unsigned long)GetLastError());
+			else
+				blog(LOG_INFO, "[Censortron] ventana de la guia cargada");
+		}
+		bfree(path);
+		bfree(rel);
+	}
+	return h ? (void *)GetProcAddress(h, name) : NULL;
+}
 static ct_guide_qt_show_fn load_qt_guide(void)
 {
-	static ct_guide_qt_show_fn fn = NULL;
-	static bool tried = false;
-	if (tried)
-		return fn;
-	tried = true;
-	char *rel = obs_module_file("censortron-guia.dll");
-	/* obs_module_file da una ruta relativa con '/': LoadLibraryEx con
-	 * LOAD_WITH_ALTERED_SEARCH_PATH necesita una ruta absoluta con '\\'
-	 * (si no, no encuentra la dll y se usaban las ventanas del sistema). */
-	char *path = rel ? os_get_abs_path_ptr(rel) : NULL;
-	if (path) {
-		for (char *c = path; *c; c++)
-			if (*c == '/')
-				*c = '\\';
-		wchar_t *w = wide(path);
-		HMODULE h = LoadLibraryExW(w, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
-		DWORD err = h ? 0 : GetLastError();
-		if (!h)
-			h = LoadLibraryW(w);
-		bfree(w);
-		if (h)
-			fn = (ct_guide_qt_show_fn)(void *)GetProcAddress(h, "ct_guide_qt_show");
-		if (!fn)
-			blog(LOG_WARNING,
-			     "[Censortron] no se pudo cargar la ventana de la guia (%s, error %lu/%lu)",
-			     path, (unsigned long)err, (unsigned long)GetLastError());
-		else
-			blog(LOG_INFO, "[Censortron] ventana de la guia cargada");
-	}
-	bfree(path);
-	bfree(rel);
-	return fn;
+	return (ct_guide_qt_show_fn)qt_symbol("ct_guide_qt_show");
+}
+static ct_codepoti_menu_add_fn load_qt_menu(void)
+{
+	return (ct_codepoti_menu_add_fn)qt_symbol("ct_codepoti_menu_add");
+}
+static ct_codepoti_menu_remove_all_fn load_qt_menu_remove(void)
+{
+	return (ct_codepoti_menu_remove_all_fn)qt_symbol("ct_codepoti_menu_remove_all");
+}
+static ct_save_file_dialog_fn load_qt_save(void)
+{
+	return (ct_save_file_dialog_fn)qt_symbol("ct_save_file_dialog");
 }
 #elif defined(CT_NO_QT)
 static ct_guide_qt_show_fn load_qt_guide(void)
+{
+	return NULL;
+}
+static ct_codepoti_menu_add_fn load_qt_menu(void)
+{
+	return NULL;
+}
+static ct_codepoti_menu_remove_all_fn load_qt_menu_remove(void)
+{
+	return NULL;
+}
+static ct_save_file_dialog_fn load_qt_save(void)
 {
 	return NULL;
 }
@@ -223,7 +249,57 @@ static ct_guide_qt_show_fn load_qt_guide(void)
 {
 	return ct_guide_qt_show;
 }
+static ct_codepoti_menu_add_fn load_qt_menu(void)
+{
+	return ct_codepoti_menu_add;
+}
+static ct_codepoti_menu_remove_all_fn load_qt_menu_remove(void)
+{
+	return ct_codepoti_menu_remove_all;
+}
+static ct_save_file_dialog_fn load_qt_save(void)
+{
+	return ct_save_file_dialog;
+}
 #endif
+
+/* Herramientas > CodePoti > Censortron > label (menu compartido con los
+ * demas plugins de DarthPoti). Si no se puede, entrada suelta en
+ * Herramientas con el texto de 'fallback'. */
+/* "Guardar como" con la ventana de Qt; false si el usuario cancela o si
+ * no hay Qt (entonces out queda vacio) */
+bool censortron_save_dialog(const char *title, const char *default_name, const char *filter, char *out,
+			    size_t out_size)
+{
+	ct_save_file_dialog_fn fn = load_qt_save();
+	void *mw = obs_frontend_get_main_window();
+	out[0] = 0;
+	if (!fn || !mw) /* sin la ventana de OBS no hay aplicacion de Qt */
+		return false;
+	return fn(CT_GUIDE_ABI, mw, title, default_name, filter, out,
+		  (int)out_size) == 1;
+}
+
+bool censortron_qt_available(void)
+{
+	return load_qt_save() != NULL && obs_frontend_get_main_window() != NULL;
+}
+
+static bool qt_menu_used = false;
+volatile bool censortron_closing = false;
+
+bool censortron_menu_add(const char *label, const char *fallback, ct_menu_cb cb, void *data,
+			 bool checkable, bool checked)
+{
+	ct_codepoti_menu_add_fn fn = load_qt_menu();
+	void *mw = obs_frontend_get_main_window();
+	if (fn && mw && fn(CT_GUIDE_ABI, mw, "Censortron", label, cb, data, checkable, checked) == 1) {
+		qt_menu_used = true;
+		return true;
+	}
+	obs_frontend_add_tools_menu_item(fallback, cb, NULL);
+	return false;
+}
 
 static const char *guide_lang(void)
 {
@@ -352,17 +428,28 @@ static bool guide_seen_mark(void)
 static void on_event(enum obs_frontend_event ev, void *data)
 {
 	(void)data;
-	if (ev == OBS_FRONTEND_EVENT_FINISHED_LOADING && !guide_seen_mark())
+	if (ev == OBS_FRONTEND_EVENT_FINISHED_LOADING && !guide_seen_mark()) {
 		start_guide();
+	} else if (ev == OBS_FRONTEND_EVENT_EXIT) {
+		censortron_closing = true;
+		if (qt_menu_used) {
+			ct_codepoti_menu_remove_all_fn rm = load_qt_menu_remove();
+			if (rm)
+				rm();
+			qt_menu_used = false;
+		}
+	}
 }
 
 void censortron_guide_init(void)
 {
-	obs_frontend_add_tools_menu_item(obs_module_text("Menu.Guia"), menu_guide, NULL);
+	censortron_menu_add(obs_module_text("Menu.GuiaCorto"), obs_module_text("Menu.Guia"), menu_guide,
+			    NULL, false, false);
 	obs_frontend_add_event_callback(on_event, NULL);
 }
 
 void censortron_guide_shutdown(void)
 {
+	censortron_closing = true;
 	obs_frontend_remove_event_callback(on_event, NULL);
 }

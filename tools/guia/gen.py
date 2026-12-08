@@ -8,7 +8,7 @@ T = {
  'es': dict(
   tag='Tapa las palabrotas antes de que salgan al directo',
   b1='100 % local', b2='Sin internet', b3='Gratis', b4='Win · Mac · Linux',
-  news='NOVEDADES', n1='Más palabrotas tapadas a tiempo', n2='Detector rápido más fino', n3='Casi nunca pita sin motivo',
+  news='NOVEDADES', n1='Lista .txt de palabras censuradas', n2='Menú Herramientas › CodePoti', n3='Más estable al cerrar OBS',
   mixer='Mezclador de audio', mic='Mic/Aux', desk='Audio del escritorio', filt='Filtros', props='Propiedades', hide='Ocultar',
   afilt='Filtros de audio', add='Añadir filtro', f1='Compresor', f2='Supresión de ruido', f3='Puerta de ruido',
   delay='Retardo', fast='Detector rápido', sens='Sensibilidad', media='Media (recomendada)', snd='Sonido de censura', beep='Pitido clásico', listen='Escuchar sonido',
@@ -21,7 +21,7 @@ T = {
  'en': dict(
   tag='Covers swear words before they reach your stream',
   b1='100% local', b2='Offline', b3='Free', b4='Win · Mac · Linux',
-  news="WHAT'S NEW", n1='More swear words covered in time', n2='Sharper fast detector', n3='Hardly any false beeps',
+  news="WHAT'S NEW", n1='.txt list of censored words', n2='Tools › CodePoti menu', n3='More stable when OBS closes',
   mixer='Audio Mixer', mic='Mic/Aux', desk='Desktop Audio', filt='Filters', props='Properties', hide='Hide',
   afilt='Audio filters', add='Add filter', f1='Compressor', f2='Noise Suppression', f3='Noise Gate',
   delay='Delay', fast='Fast detector', sens='Sensitivity', media='Medium (recommended)', snd='Censor sound', beep='Classic beep', listen='Listen to sound',

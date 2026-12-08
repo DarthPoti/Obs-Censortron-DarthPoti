@@ -9,6 +9,7 @@
  * El instalador pide cerrar OBS antes de sustituir los archivos.
  */
 #include "updater.h"
+#include "guide.h"
 #include "version.h"
 #include <stdlib.h>
 #include <string.h>
@@ -131,6 +132,8 @@ static wchar_t *to_wide(const char *s)
 
 static int msg_box(const char *text, UINT flags)
 {
+	if (censortron_closing) /* OBS se esta cerrando: ningun aviso */
+		return 0;
 	wchar_t *wt = to_wide(text);
 	wchar_t *wc = to_wide("Censortron by DarthPoti");
 	int r = MessageBoxW(NULL, wt, wc, flags | MB_TOPMOST | MB_SETFOREGROUND);
@@ -502,14 +505,15 @@ static void menu_check(void *data)
 
 static void menu_toggle_auto(void *data)
 {
+	UNUSED_PARAMETER(data);
 	obs_data_t *cfg = load_cfg();
 	bool on = !obs_data_get_bool(cfg, "comprobar_al_iniciar");
-	UNUSED_PARAMETER(data);
 	obs_data_set_bool(cfg, "comprobar_al_iniciar", on);
 	save_cfg(cfg);
 	obs_data_release(cfg);
-	msg_box(on ? T_("Update.AutoOn") : T_("Update.AutoOff"),
-		MB_ICONINFORMATION | MB_OK);
+	if (!data) /* entrada suelta en Herramientas: decir como ha quedado */
+		msg_box(on ? T_("Update.AutoOn") : T_("Update.AutoOff"),
+			MB_ICONINFORMATION | MB_OK);
 }
 
 static void on_frontend_event(enum obs_frontend_event ev, void *data)
@@ -525,8 +529,12 @@ static void on_frontend_event(enum obs_frontend_event ev, void *data)
 
 void censortron_updater_init(void)
 {
-	obs_frontend_add_tools_menu_item(T_("Menu.Buscar"), menu_check, NULL);
-	obs_frontend_add_tools_menu_item(T_("Menu.Auto"), menu_toggle_auto, NULL);
+	obs_data_t *cfg = load_cfg();
+	bool on = obs_data_get_bool(cfg, "comprobar_al_iniciar");
+	obs_data_release(cfg);
+	censortron_menu_add(T_("Menu.BuscarCorto"), T_("Menu.Buscar"), menu_check, NULL, false, false);
+	/* en CodePoti es una casilla que ya muestra si esta activado: sin aviso */
+	censortron_menu_add(T_("Menu.AutoCorto"), T_("Menu.Auto"), menu_toggle_auto, (void *)1, true, on);
 	obs_frontend_add_event_callback(on_frontend_event, NULL);
 }
 
@@ -538,8 +546,9 @@ void censortron_updater_shutdown(void)
 	upd_thread_valid = false;
 	pthread_mutex_unlock(&upd_mtx);
 	/* no se espera al hilo si hay un aviso abierto: se separa */
-	if (valid)
+	if (valid) {
 		pthread_detach(upd_thread);
+	}
 }
 
 #elif defined(CENSORTRON_UPDATER_POSIX)
@@ -628,6 +637,8 @@ static int run_argv(char *const argv[])
  * la version), asi que no hay contenido externo en el dialogo. */
 static int dialog(const char *text, bool question)
 {
+	if (censortron_closing) /* OBS se esta cerrando: ningun aviso */
+		return RES_NO;
 #ifdef __APPLE__
 	struct dstr script = {0};
 	struct dstr esc = {0};
@@ -742,10 +753,17 @@ static void open_url(const char *url)
 #else
 	char *argv[] = {"xdg-open", (char *)url, NULL};
 #endif
-	if (fork() == 0) {
-		execvp(argv[0], argv);
-		_exit(127);
+	/* doble fork: el nieto queda a cargo de init y no deja procesos zombi */
+	pid_t pid = fork();
+	if (pid == 0) {
+		if (fork() == 0) {
+			execvp(argv[0], argv);
+			_exit(127);
+		}
+		_exit(0);
 	}
+	if (pid > 0)
+		waitpid(pid, NULL, 0);
 }
 
 static obs_data_t *load_cfg(void)
@@ -844,7 +862,6 @@ static void menu_toggle_auto(void *data)
 {
 	obs_data_t *cfg = load_cfg();
 	bool on = !obs_data_get_bool(cfg, "comprobar_al_iniciar");
-	UNUSED_PARAMETER(data);
 	obs_data_set_bool(cfg, "comprobar_al_iniciar", on);
 	save_cfg(cfg);
 	obs_data_release(cfg);
@@ -864,8 +881,12 @@ static void on_frontend_event(enum obs_frontend_event ev, void *data)
 
 void censortron_updater_init(void)
 {
-	obs_frontend_add_tools_menu_item(T_("Menu.Buscar"), menu_check, NULL);
-	obs_frontend_add_tools_menu_item(T_("Menu.Auto"), menu_toggle_auto, NULL);
+	obs_data_t *cfg = load_cfg();
+	bool on = obs_data_get_bool(cfg, "comprobar_al_iniciar");
+	obs_data_release(cfg);
+	censortron_menu_add(T_("Menu.BuscarCorto"), T_("Menu.Buscar"), menu_check, NULL, false, false);
+	/* en CodePoti es una casilla que ya muestra si esta activado: sin aviso */
+	censortron_menu_add(T_("Menu.AutoCorto"), T_("Menu.Auto"), menu_toggle_auto, (void *)1, true, on);
 	obs_frontend_add_event_callback(on_frontend_event, NULL);
 }
 
@@ -876,8 +897,9 @@ void censortron_updater_shutdown(void)
 	bool valid = upd_thread_valid;
 	upd_thread_valid = false;
 	pthread_mutex_unlock(&upd_mtx);
-	if (valid)
+	if (valid) {
 		pthread_detach(upd_thread);
+	}
 }
 
 #else /* otros sistemas: el actualizador solo existe en Windows */

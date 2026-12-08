@@ -27,7 +27,8 @@ Autor: **DarthPoti** · Licencia: GPL-3.0-or-later · **Windows 10/11, macOS 11+
 ## Características
 
 - Filtro de audio para cualquier fuente: micrófono, Discord, juego, escritorio. Cada fuente con sus propios ajustes.
-- Guía con imágenes dentro de OBS (Atrás / Siguiente), en Herramientas › Guía de Censortron.
+- Guía con imágenes dentro de OBS (Atrás / Siguiente), en Herramientas › CodePoti › Censortron (todos los plugins de DarthPoti comparten el submenú CodePoti).
+- Lista de palabras censuradas: al final del filtro, un botón guarda un .txt con cada palabra tapada y cuántas veces, para revisar el directo y ajustar la lista blanca.
 - Sonido de censura por fuente: **pitido clásico** (tono y volumen ajustables), sonidos graciosos de serie (**cuac de pato** y **pedo**), **audio .wav de tu PC** o silencio. Botón **Escuchar sonido** para oírlo antes (solo en tu equipo).
 - Lista de palabras y **lista blanca** en archivos de texto, editables y que se recargan solas, incluso en directo.
 - Lista inicial con cientos de palabras y frases (español de España y latinoamericano), incluido «puto» + nacionalidad. Comodín `*` y frases de varias palabras. Al actualizar, las palabras nuevas de serie se añaden a tu lista sin tocar lo que hayas cambiado.

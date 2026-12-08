@@ -8,10 +8,15 @@
  */
 #include "guide-qt.h"
 
+#include <QAction>
 #include <QDialog>
+#include <QDir>
+#include <QFileDialog>
+#include <QStandardPaths>
 #include <QHBoxLayout>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QMenu>
 #include <QPixmap>
 #include <QPointer>
 #include <QPushButton>
@@ -19,6 +24,7 @@
 #include <QVBoxLayout>
 #include <QWidget>
 #include <vector>
+#include <cstring>
 
 namespace {
 
@@ -221,5 +227,100 @@ extern "C" int ct_guide_qt_show(int abi, void *parent, const struct ct_guide_lab
 	g_dialog->show();
 	g_dialog->raise();
 	g_dialog->activateWindow();
+	return 1;
+}
+
+/* Convencion comun de todos los plugins CodePoti (Censortron, Movetron...):
+ * Herramientas > "CodePoti" (QMenu "CodePotiMenu", al principio, con un
+ * separador) > un submenu por plugin ("CodePoti.<Plugin>", alfabetico). */
+namespace {
+std::vector<QPointer<QAction>> g_menu_actions;
+QPointer<QMenu> g_plugin_menu;
+}
+
+extern "C" CT_GUIDE_API int ct_codepoti_menu_add(int abi, void *main_window, const char *plugin,
+						const char *label, ct_menu_cb cb, void *data,
+						int checkable, int checked)
+{
+	if (abi != CT_GUIDE_ABI || !main_window || !plugin || !label || !cb)
+		return 0;
+	QWidget *mw = static_cast<QWidget *>(main_window);
+	QMenu *tools = mw->findChild<QMenu *>(QStringLiteral("menuTools"));
+	if (!tools)
+		return 0;
+	tools->setEnabled(true);
+	QMenu *cp = tools->findChild<QMenu *>(QStringLiteral("CodePotiMenu"), Qt::FindDirectChildrenOnly);
+	if (!cp) {
+		cp = new QMenu(QStringLiteral("CodePoti"), tools);
+		cp->setObjectName(QStringLiteral("CodePotiMenu"));
+		QList<QAction *> acts = tools->actions();
+		if (acts.isEmpty()) {
+			tools->addMenu(cp);
+		} else {
+			tools->insertMenu(acts.first(), cp);
+			tools->insertSeparator(acts.first());
+		}
+	}
+	const QString name = QString::fromUtf8(plugin);
+	const QString oname = QStringLiteral("CodePoti.") + name;
+	QMenu *pm = cp->findChild<QMenu *>(oname, Qt::FindDirectChildrenOnly);
+	if (!pm) {
+		pm = new QMenu(name, cp);
+		pm->setObjectName(oname);
+		/* los plugins por orden alfabetico */
+		QAction *before = nullptr;
+		for (QAction *a : cp->actions())
+			if (a->menu() && a->menu()->title().compare(name, Qt::CaseInsensitive) > 0) {
+				before = a;
+				break;
+			}
+		if (before)
+			cp->insertMenu(before, pm);
+		else
+			cp->addMenu(pm);
+	}
+	g_plugin_menu = pm;
+	QAction *a = pm->addAction(QString::fromUtf8(label));
+	if (checkable) {
+		a->setCheckable(true);
+		a->setChecked(checked != 0);
+	}
+	QObject::connect(a, &QAction::triggered, a, [cb, data]() { cb(data); });
+	g_menu_actions.push_back(a);
+	return 1;
+}
+
+/* al cerrar OBS: quita lo nuestro para que ningun clic llegue a un plugin
+ * ya descargado; si CodePoti queda vacio, se quita tambien */
+extern "C" CT_GUIDE_API void ct_codepoti_menu_remove_all(void)
+{
+	for (auto &a : g_menu_actions)
+		delete a.data();
+	g_menu_actions.clear();
+	if (g_plugin_menu) {
+		QMenu *cp = qobject_cast<QMenu *>(g_plugin_menu->parent());
+		delete g_plugin_menu.data();
+		if (cp && cp->actions().isEmpty())
+			delete cp;
+	}
+}
+
+extern "C" CT_GUIDE_API int ct_save_file_dialog(int abi, void *parent, const char *title, const char *default_name,
+						const char *filter, char *out, int out_size)
+{
+	if (abi != CT_GUIDE_ABI || !out || out_size < 2)
+		return 0;
+	QString dir = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation);
+	if (dir.isEmpty() || !QDir(dir).exists())
+		dir = QDir::homePath();
+	QString start = QDir(dir).filePath(QString::fromUtf8(default_name ? default_name : ""));
+	QString path = QFileDialog::getSaveFileName(static_cast<QWidget *>(parent), QString::fromUtf8(title ? title : ""),
+						    start, QString::fromUtf8(filter ? filter : ""));
+	if (path.isEmpty())
+		return 0;
+	QByteArray u = QDir::toNativeSeparators(path).toUtf8();
+	if (u.size() >= out_size)
+		return 0;
+	memcpy(out, u.constData(), (size_t)u.size() + 1);
 	return 1;
 }

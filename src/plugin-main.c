@@ -3,11 +3,19 @@
  * Copyright (C) 2026 DarthPoti
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
+#if !defined(_WIN32) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE /* dladdr */
+#endif
 #include <obs-module.h>
 #include <util/dstr.h>
 #include "version.h"
 #include "updater.h"
 #include "guide.h"
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
 
 OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("censortron", "es-ES")
@@ -46,8 +54,31 @@ void censortron_add_info(obs_properties_t *props, const char *text)
 	bfree(logo);
 }
 
+/* Si al cerrar OBS queda un hilo nuestro esperando a una ventana (aviso de
+ * actualizacion o guia antigua), el plugin no se descarga de memoria: asi
+ * ese hilo no ejecuta codigo ya liberado y OBS no se cierra con error. */
+void censortron_pin_module(void)
+{
+	static bool pinned = false;
+	if (pinned)
+		return;
+	pinned = true;
+#ifdef _WIN32
+	HMODULE h = NULL;
+	GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+			   (LPCWSTR)(void *)censortron_pin_module, &h);
+#else
+	Dl_info info;
+	if (dladdr((void *)censortron_pin_module, &info) && info.dli_fname)
+		dlopen(info.dli_fname, RTLD_NOW | RTLD_NODELETE);
+#endif
+}
+
 bool obs_module_load(void)
 {
+	/* hilos del actualizador, ventanas de aviso y reproductores pueden
+	 * seguir vivos al cerrar OBS: el codigo del plugin no se descarga */
+	censortron_pin_module();
 	obs_register_source(&censortron_audio_info);
 	obs_register_source(&censortron_video_info);
 	blog(LOG_INFO, "[Censortron] by DarthPoti, version %s cargado",

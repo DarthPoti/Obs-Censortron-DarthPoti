@@ -14,6 +14,7 @@
 #include <util/dstr.h>
 #include <math.h>
 #include <string.h>
+#include <time.h>
 #ifdef _WIN32
 #include <windows.h>
 #include <mmsystem.h>
@@ -30,6 +31,7 @@ extern char **environ;
 #include "wav.h"
 #include "vosk_api.h"
 #include "version.h"
+#include "guide.h"
 
 #define T_(s) obs_module_text(s)
 
@@ -78,6 +80,12 @@ static const char *sonido_serie(int tapado)
 			return SONIDOS_SERIE[i].file;
 	return NULL;
 }
+
+struct word_stat {
+	char heard[96];  /* lo que dijo, tal cual lo reconocio el modelo */
+	char entry[96];  /* entrada de la lista con la que coincidio */
+	uint32_t count;
+};
 
 struct censortron {
 	obs_source_t *ctx;
@@ -137,6 +145,13 @@ struct censortron {
 	uint64_t last_check_ns;
 	uint64_t censored_count;
 	bool warned_lag;
+
+	/* palabras censuradas en esta sesion (para guardarlas en un .txt) */
+	pthread_mutex_t stats_mtx;
+	struct word_stat *stats;
+	size_t stats_n, stats_cap;
+	uint64_t stats_total;
+	char *stats_saved;        /* ultimo archivo guardado */
 
 	obs_hotkey_pair_id hotkeys;
 };
@@ -290,11 +305,50 @@ static const char *ct_get_name(void *unused)
 
 /* ---------- reconocedor ---------- */
 
+struct raw_word {
+	char txt[64];
+	double start, end;
+};
+
 struct match_ctx {
 	struct censortron *ct;
 	const struct censura_word *words;
+	const struct raw_word *raw;
 	bool final;
 };
+
+static void stats_add(struct censortron *ct, const struct raw_word *raw, size_t first, size_t last,
+		      const char *entry)
+{
+	char heard[96] = "";
+	size_t len = 0;
+	for (size_t i = first; i <= last && raw; i++) {
+		int n = snprintf(heard + len, sizeof(heard) - len, "%s%s", i > first ? " " : "", raw[i].txt);
+		if (n < 0 || (size_t)n >= sizeof(heard) - len)
+			break;
+		len += (size_t)n;
+	}
+	if (!heard[0])
+		snprintf(heard, sizeof(heard), "%.95s", entry);
+	pthread_mutex_lock(&ct->stats_mtx);
+	ct->stats_total++;
+	size_t i = 0;
+	while (i < ct->stats_n && strcmp(ct->stats[i].heard, heard) != 0)
+		i++;
+	if (i == ct->stats_n && ct->stats_n < 5000) {
+		if (ct->stats_n == ct->stats_cap) {
+			ct->stats_cap = ct->stats_cap ? ct->stats_cap * 2 : 32;
+			ct->stats = brealloc(ct->stats, ct->stats_cap * sizeof(*ct->stats));
+		}
+		struct word_stat *w = &ct->stats[ct->stats_n++];
+		memset(w, 0, sizeof(*w));
+		snprintf(w->heard, sizeof(w->heard), "%s", heard);
+		snprintf(w->entry, sizeof(w->entry), "%.95s", entry);
+	}
+	if (i < ct->stats_n)
+		ct->stats[i].count++;
+	pthread_mutex_unlock(&ct->stats_mtx);
+}
 
 static void on_match(void *param, size_t first, size_t last,
 		     const struct censura_entry *e)
@@ -345,6 +399,7 @@ static void on_match(void *param, size_t first, size_t last,
 		ct->counted[ct->counted_pos].start = m->words[first].start;
 		ct->counted_pos = (ct->counted_pos + 1) % 8;
 		ct->censored_count++;
+		stats_add(ct, m->raw, first, last, e->original);
 		blog(LOG_INFO, "[Censortron] censurada: '%s' (total sesion: %llu)",
 		     e->original, (unsigned long long)ct->censored_count);
 	}
@@ -368,11 +423,6 @@ static bool in_list(struct censortron *ct, const char *txt)
 	censura_find(&ct->list, &ct->white, &w, 1, SENS_BAJA, found_cb, &found);
 	return found;
 }
-
-struct raw_word {
-	char txt[64];
-	double start, end;
-};
 
 /* Une dos palabras seguidas casi pegadas cuando juntas forman una palabra
  * de la lista ("hijo"+"puta") o una palabra normal que el modelo conoce
@@ -466,7 +516,7 @@ static void process_words(struct censortron *ct, const char *json, bool final,
 	 * exactas. Las ventanas cortas usan la sensibilidad elegida hasta la
 	 * media (la lista segura frena los parecidos): llegan antes palabras
 	 * como "imbeciles" o "desgraciado" que antes esperaban al final. */
-	struct match_ctx m = {ct, words, final || edge >= 0};
+	struct match_ctx m = {ct, words, raw, final || edge >= 0};
 	int use = final ? sens
 			: (edge >= 0 ? (sens < SENS_MEDIA ? sens : SENS_MEDIA)
 				     : SENS_BAJA);
@@ -586,6 +636,80 @@ static void load_lists(struct censortron *ct, bool force)
 	bfree(wp);
 }
 
+/* ---------- modelo compartido ----------
+ * Varias fuentes con el mismo modelo lo cargan una sola vez: con el modelo
+ * grande (cientos de MB) cada filtro gastaria esa memoria por separado. */
+#define MODEL_CACHE 8
+static pthread_mutex_t model_mtx = PTHREAD_MUTEX_INITIALIZER;
+static struct {
+	char *path;
+	VoskModel *model;
+	int refs;
+} model_cache[MODEL_CACHE];
+
+static VoskModel *model_acquire(const char *path)
+{
+	VoskModel *m = NULL;
+	pthread_mutex_lock(&model_mtx);
+	for (int i = 0; i < MODEL_CACHE && !m; i++)
+		if (model_cache[i].model && strcmp(model_cache[i].path, path) == 0) {
+			model_cache[i].refs++;
+			m = model_cache[i].model;
+		}
+	pthread_mutex_unlock(&model_mtx);
+	if (m)
+		return m;
+
+	/* cargar tarda unos segundos: fuera del cerrojo, para no bloquear a
+	 * otras fuentes que se crean o se borran mientras tanto */
+	VoskModel *nm = vosk_model_new(path);
+	if (!nm)
+		return NULL;
+	pthread_mutex_lock(&model_mtx);
+	for (int i = 0; i < MODEL_CACHE && !m; i++)
+		if (model_cache[i].model && strcmp(model_cache[i].path, path) == 0) {
+			model_cache[i].refs++; /* otra fuente lo cargo a la vez */
+			m = model_cache[i].model;
+		}
+	if (!m) {
+		m = nm;
+		nm = NULL;
+		for (int i = 0; i < MODEL_CACHE; i++)
+			if (!model_cache[i].model) {
+				model_cache[i].path = bstrdup(path);
+				model_cache[i].model = m;
+				model_cache[i].refs = 1;
+				break;
+			}
+	}
+	pthread_mutex_unlock(&model_mtx);
+	if (nm)
+		vosk_model_free(nm);
+	return m;
+}
+
+static void model_release(VoskModel *m)
+{
+	bool cached = false;
+	if (!m)
+		return;
+	pthread_mutex_lock(&model_mtx);
+	for (int i = 0; i < MODEL_CACHE; i++)
+		if (model_cache[i].model == m) {
+			cached = true;
+			if (--model_cache[i].refs == 0) {
+				vosk_model_free(m);
+				bfree(model_cache[i].path);
+				model_cache[i].path = NULL;
+				model_cache[i].model = NULL;
+			}
+			break;
+		}
+	if (!cached) /* la cache estaba llena: era solo de este filtro */
+		vosk_model_free(m);
+	pthread_mutex_unlock(&model_mtx);
+}
+
 static void load_model(struct censortron *ct)
 {
 	char *mp;
@@ -608,7 +732,7 @@ static void load_model(struct censortron *ct)
 		ct->rec_win = NULL;
 	}
 	if (ct->model) {
-		vosk_model_free(ct->model);
+		model_release(ct->model);
 		ct->model = NULL;
 	}
 	bfree(ct->loaded_model_path);
@@ -617,7 +741,7 @@ static void load_model(struct censortron *ct)
 		blog(LOG_WARNING, "[Censortron] no hay modelo de voz configurado");
 		return;
 	}
-	ct->model = vosk_model_new(mp);
+	ct->model = model_acquire(mp);
 	if (!ct->model) {
 		blog(LOG_ERROR,
 		     "[Censortron] no se pudo cargar el modelo de voz en '%s'. "
@@ -1080,6 +1204,167 @@ static bool reload_clicked(obs_properties_t *props, obs_property_t *p,
 	return false;
 }
 
+
+/* ---------- palabras censuradas (.txt) ---------- */
+
+static int stat_cmp(const void *a, const void *b)
+{
+	const struct word_stat *x = a, *y = b;
+	if (x->count != y->count)
+		return x->count < y->count ? 1 : -1;
+	return strcmp(x->heard, y->heard);
+}
+
+#ifdef _WIN32
+#define NL "\r\n"
+#else
+#define NL "\n"
+#endif
+
+static bool write_stats(struct censortron *ct, const char *path)
+{
+	FILE *f = os_fopen(path, "wb");
+	if (!f)
+		return false;
+	pthread_mutex_lock(&ct->stats_mtx);
+	size_t n = ct->stats_n;
+	uint64_t total = ct->stats_total;
+	struct word_stat *copy = n ? bmemdup(ct->stats, n * sizeof(*copy)) : NULL;
+	pthread_mutex_unlock(&ct->stats_mtx);
+	if (n)
+		qsort(copy, n, sizeof(*copy), stat_cmp);
+
+	obs_source_t *parent = obs_filter_get_parent(ct->ctx);
+	const char *src = parent ? obs_source_get_name(parent) : NULL;
+	char when[64] = "";
+	time_t now = time(NULL);
+	struct tm *lt = localtime(&now);
+	if (lt)
+		strftime(when, sizeof(when), "%Y-%m-%d %H:%M", lt);
+
+	fprintf(f, "%s" NL, T_("Palabras.Titulo"));
+	if (src && *src)
+		fprintf(f, "%s: %s" NL, T_("Palabras.Fuente"), src);
+	fprintf(f, "%s: %s" NL, T_("Palabras.Fecha"), when);
+	fprintf(f, "%s: ", T_("Palabras.Sesion"));
+	fprintf(f, T_("Palabras.Resumen"), (unsigned long long)total, (unsigned long long)n);
+	fprintf(f, NL NL);
+	if (!n) {
+		fprintf(f, "%s" NL, T_("Palabras.Ninguna"));
+	} else {
+		fprintf(f, "%6s  %s" NL, T_("Palabras.Veces"), T_("Palabras.Palabra"));
+		for (size_t i = 0; i < n; i++) {
+			fprintf(f, "%6u  %s", copy[i].count, copy[i].heard);
+			char a[96], b[96];
+			censura_normalize(copy[i].heard, a, sizeof(a));
+			censura_normalize(copy[i].entry, b, sizeof(b));
+			if (strcmp(a, b) != 0)
+				fprintf(f, "   (%s: %s)", T_("Palabras.Parecida"), copy[i].entry);
+			fprintf(f, NL);
+		}
+	}
+	fprintf(f, NL "%s" NL, T_("Palabras.Consejo"));
+	fprintf(f, NL "Censortron %s by DarthPoti" NL, CENSORTRON_VERSION);
+	bool ok = fclose(f) == 0;
+	bfree(copy);
+	return ok;
+}
+
+/* pone al dia los textos del grupo "Palabras censuradas" (la ventana de
+ * propiedades se redibuja con este mismo objeto al devolver true) */
+static void words_refresh(obs_properties_t *props, struct censortron *ct)
+{
+	uint64_t total = 0, n = 0;
+	char *saved = NULL;
+	if (ct) {
+		pthread_mutex_lock(&ct->stats_mtx);
+		total = ct->stats_total;
+		n = ct->stats_n;
+		saved = ct->stats_saved ? bstrdup(ct->stats_saved) : NULL;
+		pthread_mutex_unlock(&ct->stats_mtx);
+	}
+	struct dstr t = {0};
+	dstr_printf(&t, T_("Palabras.Resumen"), (unsigned long long)total, (unsigned long long)n);
+	obs_property_t *p = obs_properties_get(props, "palabras_info");
+	if (p)
+		obs_property_set_long_description(p, t.array);
+	p = obs_properties_get(props, "palabras_guardado");
+	if (p) {
+		obs_property_set_long_description(p, saved ? saved : "");
+		obs_property_set_visible(p, saved != NULL);
+	}
+	dstr_free(&t);
+	bfree(saved);
+}
+
+static bool save_words_clicked(obs_properties_t *props, obs_property_t *p, void *data)
+{
+	struct censortron *ct = data;
+	UNUSED_PARAMETER(p);
+	char name[96], when[32] = "";
+	time_t now = time(NULL);
+	struct tm *lt = localtime(&now);
+	if (lt)
+		strftime(when, sizeof(when), "%Y-%m-%d_%H-%M", lt);
+	snprintf(name, sizeof(name), "%s-%s.txt", T_("Palabras.Archivo"), when);
+
+	char path[1024];
+	if (!censortron_save_dialog(T_("Palabras.Guardar"), name, T_("FiltroTxt"), path, sizeof(path))) {
+		if (censortron_qt_available())
+			return false; /* el usuario ha cancelado */
+		/* sin ventana de Qt: a la carpeta de configuracion del plugin */
+		char *dir = obs_module_config_path("");
+		char *fallback = obs_module_config_path(name);
+		if (dir)
+			os_mkdirs(dir);
+		bfree(dir);
+		if (!fallback)
+			return false;
+		snprintf(path, sizeof(path), "%s", fallback);
+		bfree(fallback);
+	}
+	/* por si la ventana no pone la extension */
+	size_t l = strlen(path);
+	if ((l < 4 || astrcmpi(path + l - 4, ".txt") != 0) && l + 4 < sizeof(path))
+		strcat(path, ".txt");
+	bool ok = write_stats(ct, path);
+	blog(ok ? LOG_INFO : LOG_WARNING, "[Censortron] palabras censuradas %s: %s",
+	     ok ? "guardadas en" : "NO se pudieron guardar en", path);
+	pthread_mutex_lock(&ct->stats_mtx);
+	bfree(ct->stats_saved);
+	ct->stats_saved = ok ? bstrdup(path) : NULL;
+	pthread_mutex_unlock(&ct->stats_mtx);
+	words_refresh(props, ct);
+	return true;
+}
+
+static bool reset_words_clicked(obs_properties_t *props, obs_property_t *p, void *data)
+{
+	struct censortron *ct = data;
+	UNUSED_PARAMETER(p);
+	pthread_mutex_lock(&ct->stats_mtx);
+	ct->stats_n = 0;
+	ct->stats_total = 0;
+	bfree(ct->stats_saved);
+	ct->stats_saved = NULL;
+	pthread_mutex_unlock(&ct->stats_mtx);
+	words_refresh(props, ct);
+	return true;
+}
+
+static void add_words_group(obs_properties_t *props, struct censortron *ct)
+{
+	obs_properties_t *g = obs_properties_create();
+	obs_property_t *p;
+	obs_properties_add_text(g, "palabras_info", T_("Palabras.Sesion"), OBS_TEXT_INFO);
+	p = obs_properties_add_button(g, "palabras_guardar", T_("Palabras.Guardar"), save_words_clicked);
+	obs_property_set_long_description(p, T_("Palabras.Ayuda"));
+	obs_properties_add_button(g, "palabras_reiniciar", T_("Palabras.Reiniciar"), reset_words_clicked);
+	obs_properties_add_text(g, "palabras_guardado", T_("Palabras.Guardado"), OBS_TEXT_INFO);
+	obs_properties_add_group(props, "palabras", T_("Palabras.Grupo"), OBS_GROUP_NORMAL, g);
+	words_refresh(props, ct);
+}
+
 static obs_properties_t *ct_properties(void *data)
 {
 	obs_properties_t *props = obs_properties_create();
@@ -1137,7 +1422,7 @@ static obs_properties_t *ct_properties(void *data)
 				  reload_clicked);
 	obs_properties_add_path(props, S_MODEL, T_("Modelo"),
 				OBS_PATH_DIRECTORY, NULL, NULL);
-	UNUSED_PARAMETER(data);
+	add_words_group(props, data);
 	return props;
 }
 
@@ -1191,6 +1476,7 @@ static void *ct_create(obs_data_t *settings, obs_source_t *source)
 	pthread_mutex_init(&ct->core_mtx, NULL);
 	pthread_mutex_init(&ct->q_mtx, NULL);
 	pthread_mutex_init(&ct->set_mtx, NULL);
+	pthread_mutex_init(&ct->stats_mtx, NULL);
 	os_event_init(&ct->wake, OS_EVENT_TYPE_AUTO);
 	ct->list_mtime = ct->white_mtime = -2;
 
@@ -1222,7 +1508,7 @@ static void ct_destroy(void *data)
 	if (ct->rec_win)
 		vosk_recognizer_free(ct->rec_win);
 	if (ct->model)
-		vosk_model_free(ct->model);
+		model_release(ct->model);
 	censura_list_free(&ct->list);
 	censura_list_free(&ct->white);
 	if (ct->resampler)
@@ -1233,6 +1519,9 @@ static void ct_destroy(void *data)
 	pthread_mutex_destroy(&ct->core_mtx);
 	pthread_mutex_destroy(&ct->q_mtx);
 	pthread_mutex_destroy(&ct->set_mtx);
+	pthread_mutex_destroy(&ct->stats_mtx);
+	bfree(ct->stats);
+	bfree(ct->stats_saved);
 	bfree(ct->mono);
 	bfree(ct->queue);
 	bfree(ct->list_path);
