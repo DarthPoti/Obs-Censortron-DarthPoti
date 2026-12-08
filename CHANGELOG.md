@@ -1,6 +1,7 @@
 # Historial de versiones
 
-## Próxima versión (sin publicar)
+## 1.5.1 - 2026-12-08
+- Arreglado (Windows): OBS podía cerrarse de golpe al pulsar «Guardar lista de palabras censuradas» o «Escuchar sonido» con el pitido clásico. El archivo se abría con una función de OBS que no se puede usar desde el plugin en Windows; ahora se abre con la del propio plugin. La compilación de Windows falla si alguien vuelve a usarla.
 - Arreglado (Windows): el logo de Censortron no se veía en los ajustes del filtro (salía el icono de archivo roto). La imagen se buscaba con una ruta relativa; ahora se usa la ruta completa.
 
 ## 1.5.0 - 2026-12-08
