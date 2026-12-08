@@ -158,6 +158,23 @@ struct censortron {
 
 /* ---------- utilidades ---------- */
 
+/* Abre un archivo con ruta UTF-8. NUNCA os_fopen: en Windows el plugin se
+ * compila con MinGW y el FILE de os_fopen es del CRT de OBS; escribir o
+ * cerrarlo con el nuestro tumba OBS. */
+static FILE *ct_fopen(const char *path, const char *mode)
+{
+#ifdef _WIN32
+	wchar_t wpath[1024], wmode[8];
+	if (!MultiByteToWideChar(CP_UTF8, 0, path, -1, wpath, 1024) ||
+	    !MultiByteToWideChar(CP_UTF8, 0, mode, -1, wmode, 8))
+		return NULL;
+	return _wfopen(wpath, wmode);
+#else
+	return fopen(path, mode);
+#endif
+}
+
+
 static int64_t file_mtime(const char *path)
 {
 	if (!path || !*path)
@@ -1093,7 +1110,7 @@ static char *write_test_beep(int hz)
 	if (dir)
 		os_mkdirs(dir);
 	bfree(dir);
-	f = path ? os_fopen(path, "wb") : NULL;
+	f = path ? ct_fopen(path, "wb") : NULL;
 	if (!f) {
 		bfree(path);
 		return NULL;
@@ -1223,7 +1240,7 @@ static int stat_cmp(const void *a, const void *b)
 
 static bool write_stats(struct censortron *ct, const char *path)
 {
-	FILE *f = os_fopen(path, "wb");
+	FILE *f = ct_fopen(path, "wb");
 	if (!f)
 		return false;
 	pthread_mutex_lock(&ct->stats_mtx);
