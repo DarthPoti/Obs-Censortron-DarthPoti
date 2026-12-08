@@ -1,5 +1,8 @@
 # Historial de versiones
 
+## Próxima versión (sin publicar)
+- Arreglado (Windows): el logo de Censortron no se veía en los ajustes del filtro (salía el icono de archivo roto). La imagen se buscaba con una ruta relativa; ahora se usa la ruta completa.
+
 ## 1.5.0 - 2026-12-08
 - Nuevo: **lista de palabras censuradas**. Al final de los ajustes del filtro hay un apartado «Palabras censuradas» que dice cuántas se han tapado en la sesión y guarda un .txt con cada palabra tal como se oyó y cuántas veces (si se tapó por parecido, dice a qué entrada de la lista se parece). Al acabar el directo puedes revisarlo y poner en la lista blanca lo que no debía taparse. «Empezar de cero» pone el contador a cero.
 - Nuevo: todo lo de Censortron en OBS está en **Herramientas › CodePoti › Censortron** (guía y novedades, buscar actualizaciones, avisar de actualizaciones al abrir OBS), en un submenú que comparten todos los plugins de DarthPoti. El menú Herramientas queda limpio.
