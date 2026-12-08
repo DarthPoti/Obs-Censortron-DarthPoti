@@ -11,7 +11,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 : "${VOSK_DIR:?Indica VOSK_DIR (carpeta con libvosk.dll y sus DLL)}"
 : "${OBS_FRONTEND:=$OBS_LIBOBS/../UI/obs-frontend-api}"
 # os_fopen devuelve un FILE del CRT de OBS (MSVC): usarlo desde MinGW tumba OBS
-if grep -n "os_fopen" "$ROOT"/src/*.c; then
+if grep -n "os_fopen *(" "$ROOT"/src/*.c; then
   echo "ERROR: no uses os_fopen en el plugin (MinGW); usa _wfopen / ct_fopen" >&2
   exit 1
 fi
