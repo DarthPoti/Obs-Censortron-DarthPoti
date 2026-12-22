@@ -29,7 +29,7 @@ function BajarOBS($mayor) {
   $tag = (gh release list -R obsproject/obs-studio --limit 80 --json tagName,isPrerelease | ConvertFrom-Json |
           Where-Object { -not $_.isPrerelease -and $_.tagName -like "$mayor.*" } | Select-Object -First 1).tagName
   $assets = (gh release view $tag -R obsproject/obs-studio --json assets | ConvertFrom-Json).assets |
-            Where-Object { $_.name -like '*Windows*.zip' -and $_.name -notlike '*PDB*' }
+            Where-Object { $_.name -like '*Windows*.zip' -and $_.name -notlike '*PDB*' -and $_.name -notlike '*arm64*' }
   $a = $assets | Select-Object -First 1
   gh release download $tag -R obsproject/obs-studio -p $a.name -D $w --clobber
   $dest = "$w\obs$mayor"
@@ -118,6 +118,31 @@ Nota "`n== F) OBS 33 portátil"
 Instalar "/S /PORTATIL=$obs33"
 Comprobar (Test-Path "$obs33\plugins\censortron\censortron.dll") 'ruta nueva del portátil'
 Comprobar (-not (Test-Path "$obs33\obs-plugins\64bit\censortron.dll")) 'sin copia antigua en OBS 33 portátil'
+
+
+Nota "`n== G) (informativo) Abrir OBS de verdad y mirar su registro"
+# Censortron instalado para OBS 32 (ruta nueva + copia bin\64bit). OBS 33 debe cargar la nueva y saltarse la otra;
+# OBS 32 debe cargar la de bin\64bit. Sin GPU OBS puede no arrancar: esto no cuenta como fallo.
+OBSRegistro $obs32
+Instalar '/S'
+$cfg = Join-Path $env:APPDATA 'obs-studio'
+New-Item -ItemType Directory -Force $cfg | Out-Null
+foreach ($f in 'global.ini','user.ini') { Set-Content (Join-Path $cfg $f) "[General]`r`nFirstRun=false`r`nEnableAutoUpdates=false`r`n" }
+function AbrirOBS($dir, $nombre) {
+  $logs = Join-Path $cfg 'logs'
+  if (Test-Path $logs) { Remove-Item "$logs\*" -Force -ErrorAction SilentlyContinue }
+  $p = Start-Process "$dir\bin\64bit\obs64.exe" -WorkingDirectory "$dir\bin\64bit" -ArgumentList '--disable-updater','--disable-shutdown-check','--minimize-to-tray' -PassThru
+  Start-Sleep 45
+  Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+  $log = Get-ChildItem $logs -Filter *.txt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
+  if (-not $log) { Nota "$nombre : sin registro (OBS no llegó a arrancar en este equipo sin GPU)"; return }
+  Copy-Item $log.FullName (Join-Path $w "registro-$nombre.txt")
+  $lineas = Select-String -Path $log.FullName -Pattern 'censortron' -SimpleMatch | ForEach-Object { $_.Line }
+  Nota "$nombre : líneas con censortron en el registro:"
+  $lineas | ForEach-Object { Nota "   $_" }
+}
+try { AbrirOBS $obs33 'obs33' } catch { Nota "obs33: $_" }
+try { AbrirOBS $obs32 'obs32' } catch { Nota "obs32: $_" }
 
 Nota "`nFallos: $fallos"
 if ($fallos -gt 0) { exit 1 }
