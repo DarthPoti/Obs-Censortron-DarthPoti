@@ -21,7 +21,7 @@ $nsis = (Get-Command makensis -ErrorAction SilentlyContinue).Source
 if (-not $nsis) { $nsis = 'C:\Program Files (x86)\NSIS\makensis.exe' }
 if (-not (Test-Path $nsis)) { choco install nsis -y --no-progress | Out-Null; $nsis = 'C:\Program Files (x86)\NSIS\makensis.exe' }
 $exe = "$w\instalador.exe"
-& $nsis -V2 -DVERSION=9.9.9 -DVIVERSION=9.9.9 "-DPKG=$pkg" "-DOUTFILE=$exe" "$raiz\installer\censortron.nsi"
+& $nsis "-V2" "-DVERSION=9.9.9" "-DVIVERSION=9.9.9" "-DPKG=$pkg" "-DOUTFILE=$exe" "$raiz\installer\censortron.nsi"
 if ($LASTEXITCODE -ne 0) { throw 'makensis falló' }
 
 # --- 3) OBS 32 y 33 reales (zips oficiales)
