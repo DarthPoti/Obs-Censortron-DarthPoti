@@ -131,9 +131,13 @@ foreach ($f in 'global.ini','user.ini') { Set-Content (Join-Path $cfg $f) "[Gene
 function AbrirOBS($dir, $nombre) {
   $logs = Join-Path $cfg 'logs'
   if (Test-Path $logs) { Remove-Item "$logs\*" -Force -ErrorAction SilentlyContinue }
+  # sin aviso de «cierre inesperado» (el OBS anterior se cerró a la fuerza)
+  Remove-Item (Join-Path $cfg '.sentinel') -Recurse -Force -ErrorAction SilentlyContinue
   $p = Start-Process "$dir\bin\64bit\obs64.exe" -WorkingDirectory "$dir\bin\64bit" -ArgumentList '--disable-updater','--disable-shutdown-check','--minimize-to-tray' -PassThru
   Start-Sleep 45
+  $null = $p.CloseMainWindow(); Start-Sleep 5
   Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+  Start-Sleep 2
   $log = Get-ChildItem $logs -Filter *.txt -ErrorAction SilentlyContinue | Sort-Object LastWriteTime | Select-Object -Last 1
   if (-not $log) { Nota "$nombre : sin registro (OBS no llegó a arrancar en este equipo sin GPU)"; return }
   Copy-Item $log.FullName (Join-Path $w "registro-$nombre.txt")
@@ -141,8 +145,8 @@ function AbrirOBS($dir, $nombre) {
   Nota "$nombre : líneas con censortron en el registro:"
   $lineas | ForEach-Object { Nota "   $_" }
 }
-try { AbrirOBS $obs33 'obs33' } catch { Nota "obs33: $_" }
 try { AbrirOBS $obs32 'obs32' } catch { Nota "obs32: $_" }
+try { AbrirOBS $obs33 'obs33' } catch { Nota "obs33: $_" }
 
 Nota "`nFallos: $fallos"
 if ($fallos -gt 0) { exit 1 }
