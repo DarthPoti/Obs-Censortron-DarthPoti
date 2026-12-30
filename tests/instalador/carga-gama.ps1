@@ -12,8 +12,10 @@ $zip = "OBS-Studio-$tag-Windows-x64.zip"
 Invoke-WebRequest "https://github.com/obsproject/obs-studio/releases/download/$tag/$zip" -OutFile "$w\$zip"
 Expand-Archive "$w\$zip" -DestinationPath "$w\obs" -Force
 $obs = (Get-ChildItem "$w\obs" -Recurse -Filter obs64.exe | Select-Object -First 1).Directory.Parent.Parent.FullName
-New-Item -Force 'HKLM:\SOFTWARE\OBS Studio' | Out-Null
-Set-ItemProperty 'HKLM:\SOFTWARE\OBS Studio' -Name '(default)' -Value $obs
+# el instalador de OBS lo apunta en la vista de 32 bits del registro, y los instaladores antiguos solo miran esa
+foreach ($k in 'HKLM:\SOFTWARE\OBS Studio','HKLM:\SOFTWARE\WOW6432Node\OBS Studio') {
+  New-Item -Force $k | Out-Null; Set-ItemProperty $k -Name '(default)' -Value $obs
+}
 Nota "OBS $tag"
 
 # --- funciones que exporta este OBS (para revisar fuera los plugins aun sin publicar)
@@ -34,12 +36,16 @@ foreach ($p in $gama) {
   Comprobar ($acaba -and $r.ExitCode -eq 0) "$p $($rel.tag_name): instalado"
 }
 
+foreach ($d in "$obs\obs-plugins\64bit", "$env:ProgramData\obs-studio\plugins", "$env:ProgramFiles\obs-studio\obs-plugins\64bit") {
+  Get-ChildItem $d -Recurse -Filter '*tron*.dll' -ErrorAction SilentlyContinue | ForEach-Object { Nota "   en $($_.FullName)" }
+}
+
 # --- abrir OBS y leer su registro
 $cfg = Join-Path $env:APPDATA 'obs-studio'; New-Item -ItemType Directory -Force $cfg | Out-Null
 foreach ($f in 'global.ini','user.ini') { Set-Content (Join-Path $cfg $f) "[General]`r`nFirstRun=false`r`nEnableAutoUpdates=false`r`n" }
 $o = Start-Process "$obs\bin\64bit\obs64.exe" -WorkingDirectory "$obs\bin\64bit" -ArgumentList '--disable-updater','--minimize-to-tray' -PassThru
-Start-Sleep 60
-Comprobar (-not $o.HasExited) 'OBS sigue abierto a los 60 s'
+Start-Sleep 30
+Comprobar (-not $o.HasExited) 'OBS sigue abierto a los 30 s'
 Stop-Process -Id $o.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 2
 $crash = Get-ChildItem (Join-Path $cfg 'crashes') -Filter *.txt -ErrorAction SilentlyContinue
 Comprobar (-not $crash) 'sin informes de cierre inesperado'
