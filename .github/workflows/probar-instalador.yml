@@ -1,0 +1,33 @@
+# Censortron by DarthPoti - prueba del instalador de Windows (plantilla común CodePoti V1.1)
+# Instala el Censortron publicado con el instalador nuevo en un Windows real, con OBS 32 y OBS 33 de verdad
+# (descargados de sus releases oficiales), y comprueba carpetas, limpieza de la copia antigua y desinstalación.
+# No publica nada.
+name: Probar instalador
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['installer/**', 'tests/instalador/**', '.github/workflows/probar-instalador.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probar
+        shell: pwsh
+        run: tests/instalador/probar.ps1
+      - name: Registro
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prueba-instalador
+          path: prueba/*.txt
+          if-no-files-found: ignore
