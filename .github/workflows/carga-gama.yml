@@ -1,0 +1,35 @@
+# CodePoti by DarthPoti - carga de los plugins publicados de la gama Tron en un OBS concreto (Windows real)
+# Descarga el OBS oficial y los instaladores publicados, los instala, abre OBS y mira su registro. No publica nada.
+name: Carga de la gama en OBS
+
+on:
+  push:
+    branches: ['claude/**']
+    paths: ['tests/instalador/carga-gama.ps1', '.github/workflows/carga-gama.yml']
+  workflow_dispatch:
+    inputs:
+      obs:
+        description: 'Version de OBS (etiqueta)'
+        default: '33.1.0'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      OBS_VERSION: ${{ inputs.obs || '33.1.0' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probar
+        shell: pwsh
+        run: tests/instalador/carga-gama.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: carga-gama
+          path: prueba/*.txt
+          if-no-files-found: ignore
